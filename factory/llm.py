@@ -34,7 +34,7 @@ class Gateway:
         b = cfg["budgets"]
         # One client per (provider, key). Providers with several keys rotate on 429s.
         self.clients = {
-            p["name"]: [OpenAI(base_url=p["base_url"], api_key=k, timeout=b["llm_timeout_s"], max_retries=0,
+            p["name"]: [OpenAI(base_url=p["base_url"], api_key=k, timeout=p.get("timeout_s") or b["llm_timeout_s"], max_retries=0,
                                default_headers=provider_headers(cfg, p["name"]) or None) for k in p["api_keys"]]
             for p in cfg["providers"]
         }

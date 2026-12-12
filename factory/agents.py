@@ -94,7 +94,12 @@ def tester(gw, request: str, req: dict, brief: Brief, extra: str = "", rules: st
     user = (f"# Request\n{request}\n\n# Acceptance criteria\n{crit}\n\n"
             f"# Example test from this repository ({brief.example_test_path}) — copy its style and imports\n"
             f"```\n{brief.example_test}\n```\n\n{brief.to_markdown(80)}"
-            + (f"\n\n# Skills relevant to this ticket (APIs, how to stub them in tests)\n{extra}" if extra else ""))
+            + (f"\n\n# Skills relevant to this ticket (APIs, how to stub them in tests)\n{extra}" if extra else "")
+            + (f"\n\n# Workspace: your test files run INSIDE the package `{brief.package_of(vis)}` "
+               f"(packages with tests: {', '.join(brief.test_packages)}). Only test what that package can reach, "
+               "the way its example test does; import nothing from other packages. Criteria that only another "
+               "package can show (e.g. what a page displays) are tested by the coder in that package."
+               if brief.package_of(vis) else ""))
     try:
         from .workers.wholefile import NO_TOOLS, REASK
         cap = int(gw.cfg["budgets"].get("tester_max_tokens", 16000))   # thinking models need room (L31)

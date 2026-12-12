@@ -65,6 +65,9 @@ def detect_test_cmd(repo: Path) -> str:
     raise RuntimeError("could not detect a test command — set target.test_cmd in factory.yaml")
 
 
+PNPM_PREFIX = re.compile(r"(?m)^(?:[\w@.\-]+/)*[\w@.\-]+ [\w:.\-]+: (?=\S| )")
+
+
 def run_tests(cmd: str, repo: Path, timeout: int = 900, report: dict | None = None) -> TestResult:
     """Run the suite. The exit code is the truth for green/red. Counts and failing test ids come from the
     stack's report file (JUnit XML / TRX) when it has one, else from the runner's text output."""
@@ -72,6 +75,9 @@ def run_tests(cmd: str, repo: Path, timeout: int = 900, report: dict | None = No
         from . import reports
         reports.clear(repo, report["path"])
     r = run(cmd, repo, timeout)
+    # `pnpm -r` / workspaces prefix every line with "<package dir> <script>: " — strip it so test names,
+    # FAIL lines and the summary parse the same as a single package's output
+    r.output = PNPM_PREFIX.sub("", r.output)
     if report and report.get("path"):
         from . import gitops, reports
         got = reports.parse(repo, report["path"], report.get("format", "junit"), gitops.tracked_files(repo))

@@ -433,6 +433,12 @@ def _task_text(ctx: Ctx, t: dict, n: int, of: int) -> str:
     text = (f"# Feature request (from the client)\n{ctx.request}\n\n# Acceptance criteria\n{crit}\n\n"
             f"# YOUR TASK ({n} of {of}): {t['title']}\n{t['description']}\n"
             f"Likely files: {', '.join(t['files']) or 'decide from the codebase'}\n")
+    pkg = ctx.brief.package_of(ctx.visible_test) if ctx.visible_test and ctx.brief else ""
+    if pkg:   # a multi-package workspace: the Tester's file covers one package only
+        others = [p for p in ctx.brief.test_packages if p != pkg]
+        text += (f"\nThe Tester's tests run in `{pkg}` only. For criteria that `{pkg}` cannot show "
+                 f"(e.g. UI behaviour in {', '.join(others)}), add tests next to the existing tests in that package, "
+                 "in its style, each test name starting with the criterion id (\"AC3: …\").\n")
     if ctx.visible_test:
         text += (f"\nThe Tester wrote acceptance tests in `{ctx.visible_test}`. Do NOT modify that file. "
                  "Write code that makes them pass (some may only pass after later tasks).\n")

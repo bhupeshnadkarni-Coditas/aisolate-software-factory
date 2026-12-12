@@ -41,6 +41,11 @@ class Brief:
     acceptance_stems: dict = field(default_factory=dict)
     summary: str = ""                                 # optional AI architecture summary (scout.ai_summary)
     accept_tag: str = ""                              # per-run tag for acceptance test file names (L25)
+    test_packages: list = field(default_factory=list)  # workspace packages that have tests (apps/api, apps/web…)
+
+    def package_of(self, path: str) -> str:
+        """The workspace package a file belongs to ('' outside a multi-package workspace)."""
+        return next((p for p in sorted(self.test_packages, key=len, reverse=True) if path.startswith(p + "/")), "")
     notes: list = field(default_factory=list)         # notes from extra stations (Story 36) — advice, not requirements
 
     def acceptance_paths(self) -> tuple[str, str]:
@@ -131,7 +136,11 @@ def scout(repo: Path, stack=None) -> Brief:
         example = "\n".join((repo / example_path).read_text(encoding="utf-8", errors="replace").splitlines()[:80])
     readme = next(((repo / r).read_text(encoding="utf-8", errors="replace")
                    for r in ("README.md", "README.rst", "README.txt", "README") if (repo / r).exists()), "")
+    from .preflight import workspace_dirs
+    pkgs = sorted({d.relative_to(repo).as_posix() for d in workspace_dirs(repo)[1:]
+                   if any(t.startswith(d.relative_to(repo).as_posix() + "/") for t in tests)})
     from .standards import sunset_package
     sunset = bool(sunset_package(repo)) if (repo / "package.json").exists() else False
     return Brief(languages, files, tests, api, example, example_path, readme, sunset,
-                 stack.name if stack else "", stack.notes if stack else "", dict(stack.acceptance) if stack else {})
+                 stack.name if stack else "", stack.notes if stack else "", dict(stack.acceptance) if stack else {},
+                 test_packages=pkgs if len(pkgs) > 1 else [])

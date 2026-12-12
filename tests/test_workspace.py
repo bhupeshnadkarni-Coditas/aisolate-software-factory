@@ -61,3 +61,30 @@ def test_auto_commands_come_from_the_repo(tmp_path):
     assert cfg["services"]["up"] == "docker compose up -d --wait"
     assert autodetect.is_url("https://github.com/org/app") and autodetect.is_url("org/app")
     assert not autodetect.is_url("playground/problem") and not autodetect.is_url(str(repo))
+
+
+def test_pnpm_recursive_output_parses_like_one_package(tmp_path, monkeypatch):
+    from factory import shell
+    out = ("apps/api test:  Test Files  1 passed (1)\napps/api test:       Tests  3 passed (3)\n"
+           "apps/web test:  FAIL  src/NotesList.test.tsx > shows each note\n"
+           "apps/web test:  Test Files  1 failed (1)\napps/web test:       Tests  1 failed | 1 passed (2)\n")
+    monkeypatch.setattr(shell, "run", lambda cmd, repo, timeout=0: shell.CmdResult(1, out))
+    r = shell.run_tests("pnpm test", tmp_path)
+    assert (r.passed, r.failed) == (4, 1)
+    from factory.gates import failing_test_names
+    assert any("NotesList.test.tsx" in n for n in failing_test_names(r.output))
+
+
+def test_brief_knows_which_package_a_test_belongs_to(tmp_path):
+    import subprocess
+    repo = _ws(tmp_path)
+    (repo / "apps" / "api" / "test").mkdir()
+    (repo / "apps" / "api" / "test" / "notes.test.ts").write_text("it('x', () => {})\n")
+    (repo / "apps" / "web" / "src" / "List.test.tsx").write_text("it('y', () => {})\n")
+    (repo / ".gitignore").write_text("node_modules/\n")
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    b = scout(repo, None)
+    assert b.test_packages == ["apps/api", "apps/web"]
+    vis, _ = b.acceptance_paths()
+    assert b.package_of(vis) in ("apps/api", "apps/web") and b.package_of("README.md") == ""

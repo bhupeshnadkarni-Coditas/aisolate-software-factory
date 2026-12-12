@@ -9,6 +9,10 @@ providers:
   - name: nvidia
     base_url: https://integrate.api.nvidia.com/v1
     api_key_env: [NVIDIA_API_KEY, NVIDIA_API_KEY2]   # rotated on rate limits; a missing one is skipped
+  - name: aifwd                 # the buildathon's shared open-weight coder (qwen3-coder-next, 131k context, no token
+    base_url: https://tokens.therixai.com/v1   # budget, 10:00-19:00). Two GPUs shared by every team: ~12-15 tokens/s,
+    api_key_env: AIFWD_LLM_TOKEN                # so it gets a long timeout and sits right after our fastest provider.
+    timeout_s: 600              # team token (starts with llm_) lives in .env only — never commit it
   - name: groq
     base_url: https://api.groq.com/openai/v1
     api_key_env: [GROQ_API_KEY, GROQ_API_KEY2, GROQ_API_KEY3]   # rotated on rate limits
@@ -47,6 +51,7 @@ model_info:
 # Run `factory doctor --list-models` to see what each provider offers.
 models:                                   # names come from .env when set (e.g. NVIDIA_MODEL_DEFAULT=...), else these defaults
   default:                                # coder, analyst, planner
+    aifwd: "${AIFWD_MODEL:-qwen3-coder-next}"
     nvidia: "${NVIDIA_MODEL_DEFAULT:-nvidia/nemotron-3-ultra-550b-a55b}"
     groq: "${GROQ_MODEL_DEFAULT:-qwen/qwen3.8-27b}"
     zai: "${ZAI_MODEL_DEFAULT:-glm-4.7-flash}"
@@ -57,6 +62,7 @@ models:                                   # names come from .env when set (e.g. 
     zai: "${ZAI_MODEL_REVIEW:-glm-4.7-flash}"
     cloudflare: "${CLOUDFLARE_MODEL_REVIEW:-@cf/openai/gpt-oss-120b}"
   fast:                                   # status writer
+    aifwd: "${AIFWD_MODEL:-qwen3-coder-next}"
     nvidia: "${NVIDIA_MODEL_FAST:-nvidia/nemotron-3.5-super-vl-120b-a12b}"
     groq: "${GROQ_MODEL_FAST:-openai/gpt-oss-20b}"
     zai: "${ZAI_MODEL_FAST:-glm-4.5-flash}"
