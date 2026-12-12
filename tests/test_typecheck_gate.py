@@ -56,3 +56,4 @@ def test_pnpm_prefix_is_stripped_from_error_paths(tmp_path, monkeypatch):
     assert errs[0].startswith("test/factory-acceptance.test.ts: TS2345")
     fresh = typecheck.new_errors(errs, set(), ["apps/api/test/factory-acceptance.test.ts"])
     assert fresh == ["src/lib/planning.ts: TS2322: bad."]
+    assert typecheck.with_lines(out, fresh) == ["src/lib/planning.ts(3,1): TS2322: bad."]   # the coder's feedback

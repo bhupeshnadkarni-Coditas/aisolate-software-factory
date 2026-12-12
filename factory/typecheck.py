@@ -68,9 +68,9 @@ def with_lines(raw: str, keep: list[str], limit: int = 12) -> list[str]:
     """The kept errors with their line/column, for precise feedback to the coder."""
     want, out = set(keep), []
     for m in TS_ERR.finditer(raw):
-        key = f"{m['file'].strip().replace(chr(92), '/')}: {m['code']}: {m['msg'].strip()}"
+        key = f"{_file(m['file'])}: {m['code']}: {m['msg'].strip()}"
         if key in want:
-            out.append(f"{m['file'].strip()}({m['line']},{m['col']}): {m['code']}: {m['msg'].strip()}"[:300])
+            out.append(f"{_file(m['file'])}({m['line']},{m['col']}): {m['code']}: {m['msg'].strip()}"[:300])
         if len(out) >= limit:
             break
     return out
