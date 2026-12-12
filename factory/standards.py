@@ -120,7 +120,12 @@ class Pack:
             return [], ([f"{self.name}: linter could not run: {r.output.strip()[-300:]}"] if r.code not in (0, 1) else [])
         errors, warnings = [], []
         for f in data:
-            rel = Path(f["filePath"]).resolve().relative_to(repo.resolve()).as_posix()
+            if not isinstance(f, dict) or "filePath" not in f:   # 12 Dec: a stray "[...]" in eslint's output is not a result list
+                continue
+            try:
+                rel = Path(f["filePath"]).resolve().relative_to(repo.resolve()).as_posix()
+            except ValueError:
+                rel = str(f["filePath"])
             for m in f.get("messages", []):
                 if not m.get("ruleId") and "File ignored" in (m.get("message") or ""):
                     continue   # the pack's lint config simply doesn't cover this file type — not a finding (L50)

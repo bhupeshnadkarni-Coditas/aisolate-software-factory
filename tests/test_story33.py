@@ -494,3 +494,17 @@ def test_wholefile_worker_reads_its_reply_cap_from_config(tmp_path):
     w = WholeFileWorker({"budgets": {"coder_max_tokens": 12345}, "workers": {}}, None, tmp_path)
     assert w.max_tokens == 12345
     assert WholeFileWorker({"workers": {}}, None, tmp_path).max_tokens == 32000
+
+
+def test_sunset_lint_ignores_non_result_entries(tmp_path, monkeypatch):
+    """12 Dec: runs 1, 2 and 7 crashed in the review station with 'string indices must be integers' when the
+    eslint output's first '[' .. last ']' slice was not a list of result objects."""
+    from factory import standards
+    pack = standards.Pack.__new__(standards.Pack)
+    pack.name, pack.raw = "sunset", {"lint": {"eslint_config": "export default [];"}}
+    (tmp_path / ".git" / "info").mkdir(parents=True)
+    class R: code = 1; output = 'warn ["x"] then [{"filePath": "%s", "messages": [{"ruleId": "r", "severity": 2, "line": 1, "message": "bad"}]}, "stray"]' % (tmp_path / "a.ts").as_posix()
+    monkeypatch.setattr(standards, "run", lambda *a, **k: R())
+    (tmp_path / "a.ts").write_text("x", encoding="utf-8")
+    errors, warnings = pack.lint(tmp_path, ["a.ts"])
+    assert errors == ["a.ts:1 [r] bad"] and warnings == []
