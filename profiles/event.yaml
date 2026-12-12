@@ -44,3 +44,12 @@ issues:                         # new stories as GitHub issues in the problem re
   enabled: true
   since: job                    # issues opened after the job started
   auto_start: true
+
+# Domain-heavy problem (chemical tanker cargo planning): the researcher reads the repo's own docs once and writes
+# a short note for the analyst, planner, tester and coder (~5k tokens once per job). Story 36.
+pipeline: [scout, researcher, checkout, baseline, analyst, planner, tester, build, ui_check, review, final, deliver]
+extra_stations:
+  researcher:
+    files: [docs/domain.md, docs/architecture.md, docs/api.md, README.md]
+    max_words: 350
+    max_tokens: 3000

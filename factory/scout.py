@@ -89,7 +89,7 @@ class Brief:
             *(["- …"] if len(src) > 80 else []), "",
             f"## Test files ({len(self.test_files)})", *[f"- {f}" for f in self.test_files[:40]], "",
             "## Public API (signatures only)", *api_lines, "",
-            "## README (start)", self.readme[:1500],
+            "## README (start)", self.readme[:4000],   # long enough for a sign-in table (12 Dec: creds at ~1,500)
         ])
 
 
