@@ -503,7 +503,7 @@ def test_sunset_lint_ignores_non_result_entries(tmp_path, monkeypatch):
     pack = standards.Pack.__new__(standards.Pack)
     pack.name, pack.raw = "sunset", {"lint": {"eslint_config": "export default [];"}}
     (tmp_path / ".git" / "info").mkdir(parents=True)
-    class R: code = 1; output = 'warn ["x"] then [{"filePath": "%s", "messages": [{"ruleId": "r", "severity": 2, "line": 1, "message": "bad"}]}, "stray"]' % (tmp_path / "a.ts").as_posix()
+    class R: code = 1; output = 'npm warn\n[{"filePath": "%s", "messages": [{"ruleId": "r", "severity": 2, "line": 1, "message": "bad"}]}, "stray"]' % (tmp_path / "a.ts").as_posix()
     monkeypatch.setattr(standards, "run", lambda *a, **k: R())
     (tmp_path / "a.ts").write_text("x", encoding="utf-8")
     errors, warnings = pack.lint(tmp_path, ["a.ts"])
