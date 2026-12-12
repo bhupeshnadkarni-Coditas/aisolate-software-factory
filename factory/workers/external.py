@@ -17,7 +17,8 @@ from .base import Worker, WorkResult
 # Files workers leave behind that must never be committed into the target repo.
 WORKER_LITTER = [".aider*", "trajectory*.json", "reproduce*.py",
                  # caches created by running tests — never part of a change
-                 "__pycache__/", "*.pyc", ".pytest_cache/", ".coverage", ".mypy_cache/", ".ruff_cache/",
+                 "__pycache__/", "*.pyc", ".pytest_cache/", ".coverage", ".mypy_cache/", ".ruff_cache/", "*.egg-info/",
+                 "*.tsbuildinfo", ".turbo/", ".vite/",
                  "node_modules/", ".next/", "coverage/", "playwright-report/", "test-results/", ".factory-results/",
                  # build caches written by the UI check's build (never part of a change) (L30)
                  "*.tsbuildinfo", ".vite/", ".eslintcache"]

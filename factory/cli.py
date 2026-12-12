@@ -387,9 +387,15 @@ def _run_job(cfg: dict, args) -> int:
         print(f"\nrun folder: {run.dir}\n")
         print(run.status_report())
         o = str(run.state["outcome"] or "")
-        extra = _issue_runs(cfg) if not o.startswith("error") else []   # new stories that arrived as issues
+        first = "success" if o == "success" else ("error" if o.startswith("error") else "partial")
+        extra = _issue_runs(cfg) if first != "error" else []   # new stories that arrived as issues
         if extra:
-            o = "success" if o == "success" and all(x == "success" for x in extra) else (o if o != "success" else "partial")
+            outs = [first, *extra]
+            ok = sum(1 for x in outs if x == "success")
+            floor.job_end("success" if ok == len(outs) else "partial",
+                          f"{ok}/{len(outs)} stories shipped (the request + {len(extra)} GitHub issue(s)); "
+                          f"details in FACTORY.md")
+            return 0 if ok == len(outs) else 1
         t = run.state.get("tests") or {}
         floor.job_end("error" if o.startswith("error") else ("success" if o == "success" else "partial"),
                       f"{(run.state.get('summary') or req.strip().splitlines()[0])[:120]} — {o[:60]}, "
