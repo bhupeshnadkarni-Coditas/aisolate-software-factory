@@ -314,10 +314,10 @@ class Reporter:
                     return            # stages not accepted: try again next tick (heartbeats need them first)
                 self.job_id, self.last = "idle", 0.0
             if time.time() - self.last >= self.every:
-                idle = str((self.cfg.get("floor") or {}).get("idle_status") or "waiting_on_human")
-                send(self.cfg, {"type": "heartbeat", "stage": "intake",
-                                "status": idle if idle in ("working", "waiting_on_human") else "waiting_on_human",
-                                "now": "Ready: waiting for the problem statement", "agents_active": 0,
+                idle = str((self.cfg.get("floor") or {}).get("idle_status") or "done")
+                idle = idle if idle in ("working", "waiting_on_human", "done") else "done"
+                send(self.cfg, {"type": "heartbeat", "stage": "intake", "status": idle,
+                                "now": "No job running — ready for the problem statement", "agents_active": 0,
                                 "human_interventions": len(interventions()), "tests": {"passed": 0, "failed": 0},
                                 "usage": {"llm_calls": 0, "by_model": []}})
                 self.last = time.time()

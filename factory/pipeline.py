@@ -448,14 +448,16 @@ def _task_text(ctx: Ctx, t: dict, n: int, of: int) -> str:
     if pkg:   # a multi-package workspace: the Tester's file covers one package only
         others = [p for p in ctx.brief.test_packages if p != pkg]
         text += (f"\nThe Tester's tests run in `{pkg}` only. For criteria that `{pkg}` cannot show "
-                 f"(e.g. UI behaviour in {', '.join(others)}), add tests next to the existing tests in that package, "
-                 "in its style, each test name starting with the criterion id (\"AC3: …\").\n")
+                 f"(e.g. UI behaviour in {', '.join(others)}), add tests in a NEW test file in that package, next to "
+                 "its existing tests and in their style, each test name starting with the criterion id (\"AC3: …\"). "
+                 "Never edit an existing test file: those are protected and the attempt is rejected.\n")
     if ctx.visible_test:
         text += (f"\nThe Tester wrote acceptance tests in `{ctx.visible_test}`. Do NOT modify that file. "
                  "Write code that makes them pass (some may only pass after later tasks).\n")
     else:
-        text += ("\nAdd tests that prove the new behaviour, in the existing test suite. Start each new test's name "
-                 "with the acceptance criterion id it proves (e.g. test_ac2_…, \"AC2: …\").\n")
+        text += ("\nAdd tests that prove the new behaviour, in a NEW test file beside the existing tests (never edit an "
+                 "existing test file: they are protected). Start each new test's name with the acceptance criterion id "
+                 "it proves (e.g. test_ac2_…, \"AC2: …\").\n")
     if (ctx.req or {}).get("is_ui"):  # one line, only for UI work — the UI check measures all of this
         c = ctx.cfg.get("ui", {}).get("checks") or {}
         text += (f"\nResponsive: must work on phone, tablet and desktop — buttons/links at least "
