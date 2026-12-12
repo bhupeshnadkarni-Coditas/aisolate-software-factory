@@ -935,7 +935,7 @@ let optsFilled = false;
 function fillStart(d) {
   const o = d.options || {};
   if (!optsFilled && o.profiles) {
-    $("profileSel").innerHTML = `<option value="">— none (factory.yaml) —</option>` + o.profiles.map((p) => `<option>${esc(p)}</option>`).join("");
+    $("profileSel").innerHTML = `<option value="">— none (factory.yaml) —</option>` + o.profiles.map((p) => `<option ${p === o.profile ? "selected" : ""}>${esc(p)}</option>`).join("");
     $("tplSel").innerHTML = (o.templates || []).map((t) => `<option ${t === "react-sunset" ? "selected" : ""}>${esc(t)}</option>`).join("");
     $("repoIn").placeholder = o.default_repo || "playground/…";
     $("newProj").value = "playground/app-" + new Date().toISOString().slice(5, 16).replace(/[-:T]/g, "");

@@ -240,7 +240,7 @@ def state(profile: str | None, run_id: str | None = None) -> dict:
     clock = _clock(cfg)
     ctl["launch"] = _launch_state()
     if not d:
-        return {"run": None, "control": ctl, "clock": clock, "options": _options(), "runs": [], "backlog": _backlog(None),
+        return {"run": None, "control": ctl, "clock": clock, "options": {**_options(), "profile": (profile or "").replace("\\", "/")}, "runs": [], "backlog": _backlog(None),
                 "settings_overrides": _overrides(),
                 "team": (cfg.get("status") or {}).get("team", ""),
                 "advice": ([{"level": "red", "msg": f"The factory needs {len(ctl['question'].get('questions') or [1])} "
@@ -295,7 +295,7 @@ def state(profile: str | None, run_id: str | None = None) -> dict:
         "runs": _recent_runs(),
         "quota": _quota(cfg),
         "learning": _learning(cfg, st, ev),
-        "options": _options(),
+        "options": {**_options(), "profile": (profile or "").replace("\\", "/")},
         "team": (cfg.get("status") or {}).get("team", ""),
         "settings_overrides": _overrides(),
     }
