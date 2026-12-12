@@ -41,3 +41,18 @@ def test_protected_file_errors_match_package_relative_paths():
             "src/db/schema-autoplan.ts: TS2554: Expected 2 arguments, but got 1."]
     out = new_errors(errs, set(), ["apps/api/test/factory-acceptance.test.ts"])
     assert out == ["src/db/schema-autoplan.ts: TS2554: Expected 2 arguments, but got 1."]
+
+
+def test_pnpm_prefix_is_stripped_from_error_paths(tmp_path, monkeypatch):
+    """12 Dec run 5: `pnpm -r typecheck` prefixes lines with 'apps/api typecheck: ', which hid the Tester's
+    protected test file from the gate and every coder attempt was rejected for the Tester's errors."""
+    from factory import typecheck
+    out = ("apps/api typecheck$ tsc --noEmit\n"
+           "apps/api typecheck: test/factory-acceptance.test.ts(205,86): error TS2345: Argument of type 'Role'.\n"
+           "apps/api typecheck: src/lib/planning.ts(3,1): error TS2322: bad.\n")
+    class R: ok = False; output = out
+    monkeypatch.setattr(typecheck, "run", lambda *a, **k: R())
+    ok, errs, _ = typecheck.errors(tmp_path, "pnpm typecheck")
+    assert errs[0].startswith("test/factory-acceptance.test.ts: TS2345")
+    fresh = typecheck.new_errors(errs, set(), ["apps/api/test/factory-acceptance.test.ts"])
+    assert fresh == ["src/lib/planning.ts: TS2322: bad."]

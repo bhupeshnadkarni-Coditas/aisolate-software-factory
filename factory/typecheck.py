@@ -39,11 +39,16 @@ def check_cmd(cfg: dict, repo: Path) -> str:
 def errors(repo: Path, cmd: str, timeout: int = 300) -> tuple[bool, list[str], str]:
     """(ran_ok, ["path: TS2305: message", …], raw output). ran_ok False = the checker itself could not run."""
     r = run(cmd, repo, timeout)
-    found = [f"{m['file'].strip().replace(chr(92), '/')}: {m['code']}: {m['msg'].strip()}"
-             for m in TS_ERR.finditer(r.output)]
+    found = [f"{_file(m['file'])}: {m['code']}: {m['msg'].strip()}" for m in TS_ERR.finditer(r.output)]
     if r.ok or found:
         return True, list(dict.fromkeys(found)), r.output
     return False, [], r.output
+
+
+def _file(raw: str) -> str:
+    """The path in a tsc error line. `pnpm -r` prefixes every line with the package and script
+    ("apps/api typecheck: test/x.ts(1,2)"); 12 Dec: that prefix hid the Tester's protected file from the gate."""
+    return raw.split(": ")[-1].split("$ ")[-1].strip().replace(chr(92), "/")
 
 
 def new_errors(current: list[str], baseline: set[str], protected: list[str]) -> list[str]:
