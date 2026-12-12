@@ -37,15 +37,44 @@ def up(ctx) -> None:
     setup(ctx)
 
 
+def _env_files(repo) -> list[str]:
+    """.env.example → .env (root and each workspace package) when missing; kept out of commits locally."""
+    import shutil
+    from .preflight import workspace_dirs
+    made = []
+    for d in workspace_dirs(repo):
+        ex, env = d / ".env.example", d / ".env"
+        if ex.exists() and not env.exists():
+            shutil.copy(ex, env)
+            made.append(env.relative_to(repo).as_posix())
+    if made:
+        excl = repo / ".git" / "info" / "exclude"
+        have = excl.read_text(encoding="utf-8") if excl.exists() else ""
+        if ".env" not in have.split():
+            excl.parent.mkdir(parents=True, exist_ok=True)
+            with excl.open("a", encoding="utf-8") as f:
+                f.write("\n.env\n")
+    return made
+
+
 def setup(ctx) -> None:
-    """target.setup_cmd (install dependencies, create and seed the database) after the services are up."""
+    """target.setup_cmd (install, then database setup/seed) after the services are up. Only a failed first
+    step (the install) stops the run; a database step that fails is logged and the baseline still runs."""
+    made = _env_files(ctx.repo)
+    if made:
+        ctx.run.event("services", f"created {', '.join(made)} from .env.example")
     cmd = (ctx.cfg.get("target") or {}).get("setup_cmd") or ""
     if not cmd:
         return
-    ctx.run.event("services", f"setting up the repo: {cmd}")
-    r = run(cmd, ctx.repo, timeout=1200)
-    if not r.ok:
-        raise RuntimeError(f"setup failed ({cmd}): {tail(r.output, 8)}")
+    steps = [s.strip() for s in cmd.split("&&") if s.strip()]
+    for i, step in enumerate(steps):
+        ctx.run.event("services", f"setting up the repo: {step}")
+        r = run(step, ctx.repo, timeout=1200)
+        if not r.ok:
+            if i == 0:
+                raise RuntimeError(f"setup failed ({step}): {tail(r.output, 8)}"
+                                   + ("  — is the registry token in ~/.npmrc?" if "401" in r.output or "403" in r.output else ""))
+            ctx.run.event("services", f"setup step failed, continuing: {step}: {tail(r.output, 3)}")
     ctx.run.event("services", "setup done")
 
 

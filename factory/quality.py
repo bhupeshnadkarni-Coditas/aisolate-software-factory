@@ -272,6 +272,8 @@ def st_ui_check(ctx: Ctx):
     vision = _vision(ctx, shots) if shots else []
     blockers += [f"{i.get('viewport', '')}: {i.get('message', '')} (visual review)" for i in vision if i.get("severity") == "blocker"]
     minors += [f"{i.get('viewport', '')}: {i.get('message', '')} (visual review)" for i in vision if i.get("severity") != "blocker"]
+    if ui.get("report_only"):   # an unknown app: existing findings must not send the coder on fix rounds
+        minors, blockers = [f"(report only) {b}" for b in blockers] + minors, []
     fixed = True
     if blockers:
         ctx.run.stuck(f"UI: {blockers[0][:90]}")

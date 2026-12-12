@@ -60,7 +60,6 @@ questions, and keeps the status heartbeat going between runs.
 ```bash
 uv run factory run --profile profiles/event.yaml --repo https://github.com/owner/app --request-file problem.pdf
 uv run factory run --profile profiles/event.yaml --repo owner/app --request "Add a CSV export of the orders list"
-uv run factory run --requirements-file requirements.pdf --template react-sunset --new-project playground/app   # new project
 ```
 
 With `profiles/event.yaml` the factory clones the repo (or pulls it if it is already there), then works out from

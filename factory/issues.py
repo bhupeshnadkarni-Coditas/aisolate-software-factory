@@ -28,6 +28,10 @@ def _gh(repo: Path, *args, timeout: int = 60) -> tuple[bool, str]:
 
 
 def _since(cfg: dict) -> float:
+    v = str((cfg.get("issues") or {}).get("since") or "job")
+    if v == "job":   # issues opened after the current/last job started (works on any day, e.g. a judge's re-run)
+        from .floor import job
+        return float(job().get("started") or time.time()) - 3600   # an hour's margin: opened just before Start
     hh, mm = (int(x) for x in str((cfg.get("issues") or {}).get("since") or "00:00").split(":")[:2])
     t = time.localtime()
     return time.mktime((t.tm_year, t.tm_mon, t.tm_mday, hh, mm, 0, 0, 0, -1))

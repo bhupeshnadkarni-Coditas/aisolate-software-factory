@@ -9,13 +9,13 @@ providers:
   - name: nvidia
     base_url: https://integrate.api.nvidia.com/v1
     api_key_env: [NVIDIA_API_KEY, NVIDIA_API_KEY2]   # rotated on rate limits; a missing one is skipped
-  - name: aifwd                 # the buildathon's shared open-weight coder (qwen3-coder-next, 131k context, no token
-    base_url: https://tokens.therixai.com/v1   # budget, 10:00-19:00). Two GPUs shared by every team: ~12-15 tokens/s,
-    api_key_env: AIFWD_LLM_TOKEN                # so it gets a long timeout and sits right after our fastest provider.
-    timeout_s: 600              # team token (starts with llm_) lives in .env only — never commit it
   - name: groq
     base_url: https://api.groq.com/openai/v1
     api_key_env: [GROQ_API_KEY, GROQ_API_KEY2, GROQ_API_KEY3]   # rotated on rate limits
+  - name: aifwd                 # the buildathon's shared open-weight coder (qwen3-coder-next, 131k context, no token
+    base_url: https://tokens.therixai.com/v1   # budget, 10:00-19:00). Two GPUs shared by every team: ~12-15 tokens/s,
+    api_key_env: AIFWD_LLM_TOKEN                # so it gets a long timeout and comes after our fast providers (measured 15 tokens/s at 12:40).
+    timeout_s: 600              # team token (starts with llm_) lives in .env only — never commit it
   - name: google                # Google AI Studio — GEMMA 4 ONLY (open-weight). Never put a gemini-* model here.
     base_url: https://generativelanguage.googleapis.com/v1beta/openai/
     api_key_env: [GoogleAI, Google]   # whichever name is in .env
@@ -57,6 +57,7 @@ models:                                   # names come from .env when set (e.g. 
     zai: "${ZAI_MODEL_DEFAULT:-glm-4.7-flash}"
     cloudflare: "${CLOUDFLARE_MODEL_DEFAULT:-@cf/zai-org/glm-4.7-flash}"
   review:                                 # tester, reviewer, arbiter — a DIFFERENT family from the coder on Groq
+    aifwd: "${AIFWD_MODEL:-qwen3-coder-next}"   # last resort only: the organisers allow their model for any role
     nvidia: "${NVIDIA_MODEL_REVIEW:-nvidia/nemotron-3-ultra-550b-a55b}"
     groq: "${GROQ_MODEL_REVIEW:-openai/gpt-oss-120b}"
     zai: "${ZAI_MODEL_REVIEW:-glm-4.7-flash}"
@@ -206,7 +207,7 @@ floor:
 # it ends a job; with auto_start the dashboard starts `factory run --issue N` itself when the factory is idle.
 issues:
   enabled: true
-  since: "14:00"
+  since: job            # "job" = opened after the current job started; or a time like "14:00"
   auto_start: true
 
 # Quality gates — plain-code checks before any commit (see factory/gates.py)

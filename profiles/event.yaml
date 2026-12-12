@@ -14,6 +14,9 @@ target:
   serve_url: auto                # http://localhost:<vite port>
   e2e_cmd: auto                  # the repo's own browser tests (test:e2e / e2e script, or a Playwright config)
 
+ui:
+  report_only: true             # unknown app: UI findings are reported in the trail, never sent to the coder as blockers
+
 services:
   up: auto                      # docker compose up -d --wait when the repo has a compose file
   ready_timeout_s: 180
@@ -26,5 +29,5 @@ delivery:
 
 issues:                         # new stories as GitHub issues in the problem repo
   enabled: true
-  since: "14:00"
+  since: job                    # issues opened after the job started
   auto_start: true

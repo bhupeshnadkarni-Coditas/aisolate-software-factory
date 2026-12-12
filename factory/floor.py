@@ -58,8 +58,13 @@ def _read(p: Path, default):
         return default
 
 
+def _job_file() -> Path:
+    """FLOOR_JOB_FILE lets a rehearsal keep its job away from the live reporter (default job.json)."""
+    return _path(os.environ.get("FLOOR_JOB_FILE") or "job.json")
+
+
 def job() -> dict:
-    return _read(_path("job.json"), {})
+    return _read(_job_file(), {})
 
 
 def job_start(label: str, stages: list[str], repo: str = "") -> dict:
@@ -70,7 +75,7 @@ def job_start(label: str, stages: list[str], repo: str = "") -> dict:
         note_intervention("restart", f"factory restarted after: {old.get('label', '')[:80]}")
     j = {"id": time.strftime("%Y%m%d-%H%M%S"), "started": time.time(), "label": label[:200],
          "stages": stages, "repo": repo, "finished": None, "outcome": None, "message": "", "done_sent": False}
-    _path("job.json").write_text(json.dumps(j, indent=2), encoding="utf-8")
+    _job_file().write_text(json.dumps(j, indent=2), encoding="utf-8")
     return j
 
 
@@ -79,7 +84,7 @@ def job_end(outcome: str, message: str) -> None:
     if not j:
         return
     j.update(finished=time.time(), outcome=outcome, message=message[:300])
-    _path("job.json").write_text(json.dumps(j, indent=2), encoding="utf-8")
+    _job_file().write_text(json.dumps(j, indent=2), encoding="utf-8")
 
 
 def note_intervention(kind: str, message: str) -> None:
@@ -334,7 +339,7 @@ class Reporter:
             send(self.cfg, {"type": "done", "message": msg[:200], **({"links": hb["links"]} if "links" in hb else {}),
                             "usage": hb["usage"], "tests": hb["tests"]})
             j["done_sent"] = True
-            _path("job.json").write_text(json.dumps(j, indent=2), encoding="utf-8")
+            _job_file().write_text(json.dumps(j, indent=2), encoding="utf-8")
             self.last, self.last_key = time.time(), (hb["stage"], hb["status"])
             return
         key = (hb["stage"], hb["status"])

@@ -87,6 +87,18 @@ def detect(repo: Path) -> dict:
         mig = first("db:migrate", "db:push", "migrate")
         seed = first("db:seed", "seed")
         steps += [runs(x) for x in (mig, seed) if x]
+        if not (mig or seed) and pm == "pnpm":   # db scripts inside a workspace package (e.g. apps/api)
+            for n, pj, _d in _pkgs(repo):
+                sc = pj.get("scripts") or {}
+                ps = next((x for x in ("db:setup", "db:reset") if x in sc), None)
+                if ps:
+                    steps.append(f"pnpm --filter {n} {ps}")
+                    break
+                found = [x for x in (next((m for m in ("db:migrate", "db:push", "migrate") if m in sc), None),
+                                     next((m for m in ("db:seed", "seed") if m in sc), None)) if x]
+                if found:
+                    steps += [f"pnpm --filter {n} {x}" for x in found]
+                    break
     out["setup_cmd"] = " && ".join(steps)
     out["services_up"] = "docker compose up -d --wait" if any((repo / c).exists() for c in COMPOSE) else ""
     out["serve_cmd"], out["serve_url"] = _serve(repo, pm, s)
@@ -123,6 +135,8 @@ def _serve(repo: Path, pm: str, s: dict) -> tuple[str, str]:
         return "", ""
     if "dev" in s:
         cmd = f"{pm} run dev"
+    elif pm == "pnpm" and sum(1 for _, pj, _ in _pkgs(repo) if "dev" in (pj.get("scripts") or {})) > 1:
+        cmd = "pnpm -r --parallel --if-present dev"      # the whole app: API and web together
     elif web and "dev" in (web[1].get("scripts") or {}):
         cmd = f"pnpm --filter {web[0]} dev" if pm == "pnpm" else f"{pm} run dev --prefix {web[2].relative_to(repo).as_posix()}"
     else:
