@@ -216,6 +216,50 @@ def _advice(st: dict, ev: list[dict], llm: dict, live: bool, cfg: dict, ctl: dic
     return sorted(a, key=lambda x: order[x["level"]])
 
 
+def _floor(cfg: dict) -> dict | None:
+    """The organisers' big screen: when it last ACCEPTED one of our messages (floor.log), and what to say.
+    It marks a team STALLED after 3 minutes without a heartbeat."""
+    from . import floor
+    url, _tok = floor._conf(cfg)
+    if not url:
+        return None
+    try:
+        rows = [json.loads(x) for x in floor._path("floor.log").read_text(encoding="utf-8").splitlines()[-40:]]
+    except (OSError, ValueError):
+        rows = []
+    today = time.strftime("%Y-%m-%d ")
+
+    def ts(r):
+        try:
+            return time.mktime(time.strptime(today + r["ts"], "%Y-%m-%d %H:%M:%S"))
+        except (KeyError, ValueError):
+            return 0.0
+    ok = [r for r in rows if 200 <= int(r.get("code") or 0) < 300]
+    last_ok = ts(ok[-1]) if ok else 0.0
+    last = rows[-1] if rows else {}
+    age = int(time.time() - last_ok) if last_ok else None
+    failing = bool(last) and not 200 <= int(last.get("code") or 0) < 300
+    if age is not None and age < 90 and not failing:
+        level, msg = "green", f"Big screen: heartbeat accepted {age}s ago."
+    elif age is None or age >= 150 or (failing and (age is None or age >= 60)):
+        level = "red"
+        why = (f"its server refused our last message (code {last.get('code')}: {str(last.get('reply', ''))[:80]})"
+               if failing else "no heartbeat accepted")
+        msg = (f"Big screen: {why}" + (f" — last accepted {age}s ago; the tile turns STALLED at 180s." if age else "."))
+    else:
+        level, msg = "amber", f"Big screen: heartbeat late — last accepted {age}s ago (STALLED at 180s)."
+    return {"level": level, "msg": msg, "age_s": age,
+            "last_ok": time.strftime("%H:%M:%S", time.localtime(last_ok)) if last_ok else "", "failing": failing}
+
+
+def _floor_advice(fl: dict | None) -> list[dict]:
+    if not fl or fl["level"] == "green":
+        return []
+    return [{"level": fl["level"], "msg": fl["msg"], "key": f"floor:{fl['level']}",
+             "action": "Keep this dashboard running — it sends the heartbeat. If it was closed, start it again "
+                       "(start-dashboard.bat). Check the network; runs/control/floor.log shows every reply."}]
+
+
 def _stations(st: dict) -> list[str]:
     """The progress strip: built-in stations plus this run's extra stations (Story 36), in pipeline order."""
     line = [x for x in st.get("pipeline") or [] if x not in ALIAS]
@@ -243,7 +287,8 @@ def state(profile: str | None, run_id: str | None = None) -> dict:
         return {"run": None, "control": ctl, "clock": clock, "options": {**_options(), "profile": (profile or "").replace("\\", "/")}, "runs": [], "backlog": _backlog(None),
                 "settings_overrides": _overrides(),
                 "team": (cfg.get("status") or {}).get("team", ""),
-                "advice": ([{"level": "red", "msg": f"The factory needs {len(ctl['question'].get('questions') or [1])} "
+                "floor": _floor(cfg),
+                "advice": _floor_advice(_floor(cfg)) + ([{"level": "red", "msg": f"The factory needs {len(ctl['question'].get('questions') or [1])} "
                              "decision(s) before building.", "action": "Open the Requirements tab and answer."}]
                            if ctl.get("question") else [])   # e.g. the backlog review, before the first run exists
                 + [{"level": "green", "msg": "No run yet.", "action": "Start one: uv run factory run …"}]}
@@ -288,7 +333,8 @@ def state(profile: str | None, run_id: str | None = None) -> dict:
             "by_model": by_model, "clarify": _clarify_view(d, st)},
         "budgets": {k: cfg.get("budgets", {}).get(k) for k in ("max_run_tokens", "run_wall_clock_min", "max_task_tokens")},
         "events": ev[-120:], "llm": llm, "backlog": _backlog(d.name, (d / "state.json").stat().st_mtime), "control": ctl, "clock": clock,
-        "advice": _advice(st, ev, llm, live, cfg, ctl, clock), "status_block": block,
+        "advice": _floor_advice(_floor(cfg)) + _advice(st, ev, llm, live, cfg, ctl, clock), "status_block": block,
+        "floor": _floor(cfg),
         "screenshots": [str(p.relative_to(RUNS)).replace("\\", "/") for p in shots],
         "files": [f"{d.name}/{f}" for f in files], "stations": line,
         "refresh_s": (cfg.get("dashboard") or {}).get("refresh_s", 3),

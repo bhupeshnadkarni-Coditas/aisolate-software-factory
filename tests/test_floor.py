@@ -121,3 +121,27 @@ def test_crash_is_blocked_not_done_and_a_restart_counts_as_a_person(paths, monke
 
 def test_one_reporter_sends_at_a_time(paths):
     assert floor._own_lock("a") and not floor._own_lock("b") and floor._own_lock("a")
+
+
+def test_dashboard_warns_before_the_big_screen_marks_us_stalled(paths, monkeypatch):
+    import time as _t
+    from factory import dashboard
+    runs, ctl = paths
+    ctl.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("FLOOR_URL", "http://example/v1/events")
+    cfg = {"floor": {"url": "${FLOOR_URL}"}}
+
+    def log(age, code=202):
+        (ctl / "floor.log").write_text(json.dumps({"ts": _t.strftime("%H:%M:%S", _t.localtime(_t.time() - age)),
+                                                   "type": "heartbeat", "code": code, "reply": "x"}) + "\n")
+    log(20)
+    assert dashboard._floor(cfg)["level"] == "green" and dashboard._floor_advice(dashboard._floor(cfg)) == []
+    log(100)
+    assert dashboard._floor(cfg)["level"] == "amber"
+    log(160)
+    f = dashboard._floor(cfg)
+    assert f["level"] == "red" and dashboard._floor_advice(f)[0]["key"] == "floor:red"
+    log(5, code=403)
+    assert dashboard._floor(cfg)["failing"]
+    monkeypatch.delenv("FLOOR_URL")
+    assert dashboard._floor(cfg) is None

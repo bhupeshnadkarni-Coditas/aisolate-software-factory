@@ -70,6 +70,12 @@
                         border: 1px solid var(--line-strong); background: var(--panel); color: var(--text); text-decoration: none; font-weight: 600; }
   a.pill:hover { border-color: var(--primary); }
   button.pill.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .floorchip { border: 1px solid var(--line-strong); font-weight: 600; }
+  .floorchip.green { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok); }
+  .floorchip.amber { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn); }
+  .floorchip.red { background: var(--bad-bg); color: var(--bad-fg); border-color: var(--bad); animation: floorpulse 1.2s ease-in-out infinite; }
+  @keyframes floorpulse { 50% { box-shadow: 0 0 0 4px var(--bad-bg); } }
+  @media (prefers-reduced-motion: reduce) { .floorchip.red { animation: none; } }
   button.pill[aria-pressed="true"] { border-color: var(--primary); background: var(--info-bg); color: var(--info-fg); }
   :is(button, select, textarea, input, summary, a, [tabindex]):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   .clock { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -270,6 +276,7 @@
     <label class="muted small" for="runSel">Run</label>
     <select id="runSel" aria-label="Choose run"></select>
     <span class="spacer"></span>
+    <span class="pill floorchip hidden" id="floorChip" role="status" title="The organisers' big screen (Factory Floor): last heartbeat it accepted"></span>
     <div class="clock" id="clock"></div>
     <button class="pill primary" id="newRunBtn" type="button">＋ New run</button>
     <a class="pill" href="/help" target="_blank" rel="noopener" title="How to use the dashboard and the factory">❓ Help</a>
@@ -555,6 +562,14 @@ function render(d) {
   data = d;
   $("team").textContent = d.team ? `Team ${d.team}` : "";
   $("badgeSet").textContent = d.settings_overrides ? String(d.settings_overrides) : "";
+  const fl = d.floor, fc = $("floorChip");
+  fc.classList.toggle("hidden", !fl);
+  if (fl) {
+    fc.className = "pill floorchip " + fl.level;
+    fc.textContent = fl.level === "green" ? `Big screen ✓ ${fl.last_ok}` : fl.level === "amber"
+      ? `Big screen: late ${fl.age_s}s` : (fl.failing ? "Big screen: refused ✗" : `Big screen: ${fl.age_s ?? "no"}s — STALLED soon`);
+    fc.title = fl.msg;
+  }
   baseTitle = d.team ? `${d.team} · Software Factory` : "Software Factory · control screen";
   const r = d.run;
   $("dot").className = "dot " + (r ? (r.live ? "on" : (r.outcome ? "" : "off")) : "");
