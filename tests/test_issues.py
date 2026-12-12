@@ -18,10 +18,13 @@ def test_new_issues_are_fresh_unseen_and_oldest_first(tmp_path, monkeypatch):
             {"number": 3, "title": "old", "body": "", "createdAt": _iso(now - 3 * 86400)},
             {"number": 5, "title": "A", "body": "do x", "createdAt": _iso(now - 120)}]
     monkeypatch.setattr(issues, "_gh", lambda repo, *a, **k: (True, json.dumps(rows)))
+    monkeypatch.setattr(issues, "remotes", lambda repo: ["me/app"])
     cfg = {"issues": {"since": "00:00"}}
     assert [i["number"] for i in issues.new_issues(cfg, tmp_path)] == [5, 7]   # #3 is from before `since`
-    issues.mark_seen(tmp_path, 5)
+    issues.mark_seen(tmp_path, 5, "me/app")
     assert [i["number"] for i in issues.new_issues(cfg, tmp_path)] == [7]
+    monkeypatch.setattr(issues, "remotes", lambda repo: ["me/app", "org/app"])      # a fork clone: both repos
+    assert [(i["repo"], i["number"]) for i in issues.new_issues(cfg, tmp_path)] == [("me/app", 7), ("org/app", 5), ("org/app", 7)]
     assert issues.new_issues({"issues": {"enabled": False}}, tmp_path) == []
     assert issues.request_text(rows[2]).startswith("New story from GitHub issue #5: A\n\ndo x")
 
@@ -32,7 +35,7 @@ def test_each_issue_becomes_its_own_run_with_closes(tmp_path, monkeypatch):
     queue = [[{"number": 9, "title": "Add export", "body": "CSV"}], []]
     monkeypatch.setattr(issues, "new_issues", lambda cfg, repo: queue.pop(0) if queue else [])
     said = []
-    monkeypatch.setattr(issues, "comment", lambda repo, n, text: said.append((n, text)))
+    monkeypatch.setattr(issues, "comment", lambda repo, n, text, full=None: said.append((n, text)))
     seen_cfg = []
 
     def fake_run(cfg, req):

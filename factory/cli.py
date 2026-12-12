@@ -333,10 +333,10 @@ def _issue_runs(cfg: dict, only: int | None = None) -> list[str]:
         if not todo:
             break
         for iss in todo:
-            issues.mark_seen(repo, iss["number"])
+            issues.mark_seen(repo, iss["number"], iss.get("repo"))
             say = bool((cfg.get("issues") or {}).get("comment", False))   # comments post as the operator's account
             if say:
-                issues.comment(repo, iss["number"], "Picked up by the software factory: building it now.")
+                issues.comment(repo, iss["number"], "Picked up by the software factory: building it now.", iss.get("repo"))
             c = copy.deepcopy(cfg)
             c["issue"] = iss["number"]
             print(f"\n=== GitHub issue #{iss['number']}: {iss['title']} ===", flush=True)
@@ -344,7 +344,7 @@ def _issue_runs(cfg: dict, only: int | None = None) -> list[str]:
             o = str(run.state["outcome"] or "")
             if say:
                 issues.comment(repo, iss["number"], f"Factory run `{run.id}`: {o}. Details in FACTORY.md and "
-                               f"factory-logs/{run.id}/." + (" Closed by the final commit." if o == "success" else ""))
+                               f"factory-logs/{run.id}/." + (" Closed by the final commit." if o == "success" else ""), iss.get("repo"))
             out.append("success" if o == "success" else "partial")
         if only:
             break

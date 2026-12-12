@@ -18,6 +18,21 @@ from .config import ROOT
 SEEN = ROOT / "runs" / "control" / "issues_seen.json"
 
 
+def remotes(repo: Path) -> list[str]:
+    """owner/name of every GitHub remote: the fork (origin) and, in a fork clone, the original (upstream).
+    New stories may be filed on either; gh needs --repo when a clone has both."""
+    import re
+    try:
+        out = subprocess.run(["git", "remote", "-v"], cwd=repo, capture_output=True, text=True, timeout=20).stdout
+    except Exception:
+        return []
+    found = []
+    for m in re.finditer(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?\s", out):
+        if m.group(1) not in found:
+            found.append(m.group(1))
+    return found
+
+
 def _gh(repo: Path, *args, timeout: int = 60) -> tuple[bool, str]:
     try:
         r = subprocess.run(["gh", *args], cwd=repo, capture_output=True, text=True, timeout=timeout,
@@ -44,10 +59,10 @@ def _seen() -> dict:
         return {}
 
 
-def mark_seen(repo: Path, number: int) -> None:
+def mark_seen(repo: Path, number: int, full: str | None = None) -> None:
     s = _seen()
     key = str(repo.resolve())
-    s[key] = sorted(set(s.get(key, [])) | {int(number)})
+    s[key] = sorted(set(s.get(key, [])) | {f"{full or ''}#{int(number)}"})
     SEEN.parent.mkdir(parents=True, exist_ok=True)
     SEEN.write_text(json.dumps(s, indent=2), encoding="utf-8")
 
@@ -64,28 +79,39 @@ def new_issues(cfg: dict, repo: Path) -> list[dict]:
     """Open issues created after issues.since that the factory has not picked up yet, oldest first."""
     if not (cfg.get("issues") or {}).get("enabled", True):
         return []
-    ok, out = _gh(repo, "issue", "list", "--state", "open", "--limit", "100",
-                  "--json", "number,title,body,createdAt,labels")
-    if not ok:
-        return []
-    try:
-        rows = json.loads(out[out.index("["):])
-    except ValueError:
-        return []
+    rows = []
+    for full in remotes(repo) or [None]:
+        ok, out = _gh(repo, "issue", "list", "--state", "open", "--limit", "100",
+                      "--json", "number,title,body,createdAt,labels", *(["--repo", full] if full else []))
+        if not ok:
+            continue
+        try:
+            for i in json.loads(out[out.index("["):]):
+                i["repo"] = full
+                rows.append(i)
+        except ValueError:
+            continue
     done = set(_seen().get(str(repo.resolve()), []))
     t0 = _since(cfg)
-    fresh = [i for i in rows if i["number"] not in done and _created(i.get("createdAt", "")) >= t0]
-    return sorted(fresh, key=lambda i: i["number"])
+    fresh = [i for i in rows if _key(i) not in done and _created(i.get("createdAt", "")) >= t0]
+    return sorted(fresh, key=lambda i: (i.get("repo") or "", i["number"]))
+
+
+def _key(issue: dict) -> str:
+    return f"{issue.get('repo') or ''}#{issue['number']}"
 
 
 def get(repo: Path, number: int) -> dict | None:
-    ok, out = _gh(repo, "issue", "view", str(number), "--json", "number,title,body")
-    if not ok:
-        return None
-    try:
-        return json.loads(out[out.index("{"):])
-    except ValueError:
-        return None
+    for full in remotes(repo) or [None]:
+        ok, out = _gh(repo, "issue", "view", str(number), "--json", "number,title,body", *(["--repo", full] if full else []))
+        if ok:
+            try:
+                d = json.loads(out[out.index("{"):])
+                d["repo"] = full
+                return d
+            except ValueError:
+                pass
+    return None
 
 
 def request_text(issue: dict) -> str:
@@ -93,5 +119,5 @@ def request_text(issue: dict) -> str:
             f"{(issue.get('body') or '').strip()}").strip()
 
 
-def comment(repo: Path, number: int, text: str) -> None:
-    _gh(repo, "issue", "comment", str(number), "--body", text)
+def comment(repo: Path, number: int, text: str, full: str | None = None) -> None:
+    _gh(repo, "issue", "comment", str(number), "--body", text, *(["--repo", full] if full else []))
