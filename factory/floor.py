@@ -166,6 +166,19 @@ def _usage(dirs: list[Path], cfg: dict) -> dict:
     return {"llm_calls": calls, "by_model": rows}
 
 
+def _links(cfg: dict, repo_link: str = "") -> dict:
+    """Up to 5 URLs on the tile: the problem repo being worked on (repo) and the factory's own public repo."""
+    f = cfg.get("floor") or {}
+    out = {}
+    if repo_link:
+        out["repo"] = repo_link
+    fac = str(f.get("factory_repo") or "").strip()
+    if fac:
+        out["factory"] = fac
+        out.setdefault("repo", fac)   # before a job: the tile's repo link is the factory itself
+    return out
+
+
 def _repo_link(cfg: dict) -> str:
     try:
         repo = (ROOT / (job().get("repo") or cfg["target"]["repo"])).resolve()
@@ -236,9 +249,9 @@ def snapshot(cfg: dict) -> dict | None:
           "agents_active": 1 if status == "working" else 0,
           "human_interventions": len(interventions()),
           "usage": _usage(dirs, cfg)}
-    link = _repo_link(cfg)
-    if link:
-        hb["links"] = {"repo": link}
+    links = _links(cfg, _repo_link(cfg))
+    if links:
+        hb["links"] = links
     return hb
 
 
@@ -318,6 +331,7 @@ class Reporter:
                 idle = idle if idle in ("working", "waiting_on_human", "done") else "done"
                 send(self.cfg, {"type": "heartbeat", "stage": "intake", "status": idle,
                                 "now": "No job running — ready for the problem statement", "agents_active": 0,
+                                **({"links": _links(self.cfg)} if _links(self.cfg) else {}),
                                 "human_interventions": len(interventions()), "tests": {"passed": 0, "failed": 0},
                                 "usage": {"llm_calls": 0, "by_model": []}})
                 self.last = time.time()
