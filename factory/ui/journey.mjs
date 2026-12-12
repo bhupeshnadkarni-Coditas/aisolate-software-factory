@@ -25,7 +25,13 @@ const url = (p) => new URL(p || "/", base).toString()
 
 function target(page, spec) {
   if (spec.role) return page.getByRole(spec.role, spec.name ? { name: spec.name, exact: false } : {}).first()
-  if (spec.label) return page.getByLabel(spec.label, { exact: false }).first()
+  if (spec.label) {   // a field's name may come from <label>, aria-label or (often) just its placeholder
+    const n = spec.label
+    return page.getByLabel(n, { exact: false })
+      .or(page.getByRole("textbox", { name: n })).or(page.getByRole("searchbox", { name: n }))
+      .or(page.getByRole("combobox", { name: n })).or(page.getByRole("spinbutton", { name: n }))
+      .or(page.getByPlaceholder(n, { exact: false })).first()
+  }
   if (spec.placeholder) return page.getByPlaceholder(spec.placeholder, { exact: false }).first()
   if (spec.text) return page.getByText(spec.text, { exact: false }).first()
   throw new Error("step needs role/name, label, placeholder or text")

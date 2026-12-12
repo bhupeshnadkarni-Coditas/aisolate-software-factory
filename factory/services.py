@@ -57,6 +57,17 @@ def _env_files(repo) -> list[str]:
     return made
 
 
+def reseed(ctx) -> None:
+    """Re-run the database steps of setup_cmd (not the install), so a browser check starts from the seed data
+    and not from whatever the test suite left behind. Never fatal."""
+    steps = [s.strip() for s in ((ctx.cfg.get("target") or {}).get("setup_cmd") or "").split("&&") if s.strip()][1:]
+    for step in steps:
+        r = run(step, ctx.repo, timeout=600)
+        if not r.ok:
+            ctx.run.event("services", f"reseed step failed (continuing): {step}: {tail(r.output, 2)}")
+            return
+
+
 def setup(ctx) -> None:
     """target.setup_cmd (install, then database setup/seed) after the services are up. Only a failed first
     step (the install) stops the run; a database step that fails is logged and the baseline still runs."""

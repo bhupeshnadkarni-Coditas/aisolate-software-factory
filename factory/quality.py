@@ -128,7 +128,9 @@ def _serve(ctx: Ctx):
         return None
     log = ctx.run.dir / "serve.log"
     fh = log.open("w", encoding="utf-8")
-    proc = subprocess.Popen(cmd, cwd=ctx.repo, shell=True, stdout=fh, stderr=subprocess.STDOUT)
+    # its own process group, so stopping it stops the whole tree (pnpm → vite/tsx) on Linux and macOS too
+    proc = subprocess.Popen(cmd, cwd=ctx.repo, shell=True, stdout=fh, stderr=subprocess.STDOUT,
+                            **({} if os.name == "nt" else {"start_new_session": True}))
     for _ in range(90):
         try:
             urllib.request.urlopen(url, timeout=2)
@@ -149,7 +151,15 @@ def _stop(proc):
     if os.name == "nt":  # kill the whole tree (npm → node → vite)
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
     else:
-        proc.kill()
+        import signal
+        try:
+            os.killpg(os.getpgid(proc.pid), signal.SIGTERM)   # the shell AND everything it started
+            proc.wait(timeout=10)
+        except Exception:
+            try:
+                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            except Exception:
+                proc.kill()
 
 
 DEFAULT_VIEWPORTS = {"phone": {"width": 390, "height": 844, "touch": True, "scale": 2},
@@ -244,6 +254,8 @@ def st_ui_check(ctx: Ctx):
         return
 
     def check() -> tuple[list[str], list[str], list[dict]]:
+        from .services import reseed
+        reseed(ctx)   # start from the seed data, not what the test suite left in the database
         proc = _serve(ctx)
         if proc is None:
             # not a code problem the coder can fix: a broken build is caught by the final check (build_cmd).
