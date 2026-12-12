@@ -185,3 +185,54 @@ def test_a_red_result_never_reaches_main_the_attempt_goes_to_a_branch(tmp_path, 
     assert git(remote, "rev-parse", "factory/attempt-" + ctx.run.id) == sha_red   # the work is kept
     assert "attempt is on branch" in ctx.run.state["outcome"]
     assert (repo / "FACTORY.md").exists() and (repo / "api.ts").read_text() == "export const a = 2\n"
+
+
+def _upstream_commit(tmp_path, remote, text, path="other.txt"):
+    """Someone else pushes to the remote's main (the organisers changing the codebase mid-run)."""
+    other = tmp_path / "other"
+    subprocess.run(["git", "clone", "-q", str(remote), str(other)], check=True)
+    for k, v in (("user.name", "o"), ("user.email", "o@example.com")):
+        git(other, "config", k, v)
+    (other / path).write_text(text)
+    git(other, "add", "-A")
+    git(other, "commit", "-qm", "organisers: change")
+    git(other, "push", "-q", "origin", "main")
+    return git(other, "rev-parse", "HEAD")
+
+
+def test_upstream_commits_midrun_are_rebased_in_and_retested_before_pushing(tmp_path, monkeypatch):
+    from factory import pipeline
+    from factory.pipeline import _commit
+    from factory.shell import TestResult
+    remote, repo, ctx = _setup(tmp_path, monkeypatch)
+    delivery.st_checkout(ctx)
+    theirs = _upstream_commit(tmp_path, remote, "theirs\n")
+    runs = []
+    monkeypatch.setattr(pipeline, "_tests", lambda c: runs.append(1) or TestResult(True, 7, 0, ""))
+    ctx.run.set_tests = lambda res, label="latest": ctx.run.state["tests"].__setitem__(label, res.summary())
+    (repo / "api.ts").write_text("export const a = 1\n")
+    ours = _commit(ctx, "feat: ours")                               # push rejected → rebased → retested → pushed
+    main = git(remote, "rev-parse", "main")
+    assert runs == [1] and ctx.run.state["pushed"]
+    assert git(repo, "merge-base", "--is-ancestor", theirs, main) == ""   # their commit is under ours
+    assert (repo / "other.txt").read_text() == "theirs\n" and (repo / "api.ts").exists()
+    assert any("from outside" in m for _, m in ctx.run.events)
+
+
+def test_conflicting_upstream_change_keeps_main_untouched(tmp_path, monkeypatch):
+    from factory import pipeline
+    from factory.pipeline import _commit
+    remote, repo, ctx = _setup(tmp_path, monkeypatch)
+    delivery.st_checkout(ctx)
+    ctx.base_sha = ctx.green_sha = git(repo, "rev-parse", "HEAD")
+    (repo / "README.md").write_text("# App\nours\n")
+    _commit(ctx, "feat: ours")                                      # pushed (nothing upstream yet)
+    theirs = _upstream_commit(tmp_path, remote, "# App\ntheirs\n", path="README.md")   # they rewrite line 2
+    (repo / "README.md").write_text("# App\nours again\n")        # so do we, unpushed → a real conflict
+    ctx.run.state["outcome"] = "success"
+    _commit(ctx, "feat: more")                                      # rejected, rebase conflicts → not pushed
+    delivery.st_deliver(ctx)
+    assert git(remote, "rev-parse", "main") == theirs               # main exactly as they left it
+    assert git(remote, "rev-parse", "factory/attempt-" + ctx.run.id)   # our work kept on the attempt branch
+    assert "does not go with it" in ctx.run.state["outcome"]
+    assert git(repo, "status", "--porcelain") == ""                 # no half-done rebase left behind

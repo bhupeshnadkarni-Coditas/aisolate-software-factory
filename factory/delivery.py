@@ -43,6 +43,34 @@ def slug(text: str, n: int = 40) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:n].rstrip("-") or "change"
 
 
+def _sync_upstream(ctx: Ctx) -> str:
+    """Someone else (the organisers) may push to the repo while the factory works. Bring their commits in
+    under ours (rebase) and run the whole suite again on the combined code.
+    Returns clean (nothing new) | rebased (new commits in, suite green) | conflict | red."""
+    c = _cfg(ctx)
+    remote, base = c.get("remote", "origin"), c.get("base_branch", "main")
+    _git(ctx, "fetch", remote, timeout=180)
+    n = _git(ctx, "rev-list", "--count", f"HEAD..{remote}/{base}").output.strip()
+    if not n.isdigit() or n == "0":
+        return "clean"
+    r = _git(ctx, "pull", "--rebase", remote, base, timeout=180)
+    if not r.ok:
+        _git(ctx, "rebase", "--abort")
+        ctx.run.event("deliver", f"{n} new commit(s) arrived on {remote}/{base} and CONFLICT with ours — "
+                                 f"not pushed: {r.output.strip()[-160:]}")
+        return "conflict"
+    ctx.run.event("deliver", f"{n} new commit(s) arrived on {remote}/{base} from outside: rebased ours on them, "
+                             "running the whole suite again on the combined code")
+    from .pipeline import _tests
+    res = _tests(ctx)
+    ctx.run.set_tests(res)
+    if not res.ok:
+        ctx.run.event("deliver", f"the combined code is {res.summary()} — not pushed to {base}")
+        return "red"
+    ctx.last = res
+    return "rebased"
+
+
 def push(ctx: Ctx) -> None:
     """Called after every factory commit. A failed push never stops the line — it's retried next time."""
     if not _on(ctx) or not _cfg(ctx).get("push_each_commit", True) or not ctx.branch:
@@ -50,6 +78,9 @@ def push(ctx: Ctx) -> None:
     if _main(ctx) and not _green(ctx):   # main is the submission: a red commit waits for the next green one
         return
     r = _git(ctx, "push", "-u", _cfg(ctx).get("remote", "origin"), ctx.branch, timeout=180)
+    if not r.ok and _main(ctx) and re.search(r"rejected|fetch first|non-fast-forward|behind", r.output, re.I):
+        if _sync_upstream(ctx) in ("clean", "rebased"):   # their commits came in and the suite is still green
+            r = _git(ctx, "push", "-u", _cfg(ctx).get("remote", "origin"), ctx.branch, timeout=180)
     ctx.run.state["pushed"] = r.ok
     if not r.ok:
         ctx.run.event("deliver", f"push failed (will retry): {r.output.strip()[-160:]}")
@@ -183,8 +214,18 @@ def st_deliver(ctx: Ctx):
     except Exception as e:
         ctx.run.event("deliver", f"trail not written: {str(e)[:120]}")
     if _main(ctx):
-        _git(ctx, "pull", "--rebase", c.get("remote", "origin"), c.get("base_branch", "main"), timeout=180)
-        r = _git(ctx, "push", c.get("remote", "origin"), f"HEAD:{c.get('base_branch', 'main')}", timeout=180)
+        base = c.get("base_branch", "main")
+        if _sync_upstream(ctx) in ("conflict", "red"):   # their new commits + ours do not go together
+            attempt = f"factory/attempt-{ctx.run.id}"
+            _git(ctx, "branch", "-f", attempt)
+            ok = _git(ctx, "push", "-f", c.get("remote", "origin"), attempt, timeout=180).ok
+            ctx.run.state["attempt_branch"] = attempt
+            ctx.run.state["outcome"] = (str(ctx.run.state.get("outcome") or "partial")
+                                        + f"; {base} changed from outside and our change does not go with it: "
+                                          f"kept on branch {attempt}, {base} untouched")
+            ctx.run.event("deliver", f"{base} not touched; our work is {'pushed as' if ok else 'on local'} branch {attempt}")
+            return
+        r = _git(ctx, "push", c.get("remote", "origin"), f"HEAD:{base}", timeout=180)
         ctx.run.state["pushed"] = r.ok
         ctx.run.event("deliver", f"pushed to {c.get('base_branch', 'main')}" if r.ok
                       else f"push to {c.get('base_branch', 'main')} FAILED: {r.output.strip()[-160:]}")
