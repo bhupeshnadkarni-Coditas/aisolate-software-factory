@@ -93,6 +93,7 @@ def _exports_in(path: str, _mtime: float) -> frozenset[str]:
         return frozenset()                 # empty = "can't tell" → names are never flagged (no false alarms)
     names = set()
     for block in re.findall(r"export\s+(?:type\s+)?\{([^}]*)\}", text):
+        block = re.sub(r"//[^\n]*", "", block)   # fastify.d.ts annotates its export list with // comments (12 Dec)
         for part in block.split(","):
             part = part.strip().removeprefix("type ").strip()
             if part:
