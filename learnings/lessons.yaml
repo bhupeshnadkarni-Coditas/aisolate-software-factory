@@ -555,3 +555,18 @@
     Later agents see it under that heading. max_tokens is 2000, with one retry at twice the room on an empty
     reply. When one is on, check the criteria on the Requirements tab for anything the note added.
   status: applied
+
+- id: L59
+  date: 2026-12-12
+  area: ui
+  lesson: >-
+    Click-through journeys (step 7) are safe as evidence, not as a gate. Rehearsal 3 on a pnpm workspace:
+    1 passed, 2 "could not run" because the Tester asked for fields by label while the page named them
+    only by placeholder. A missing element cannot tell a wrong guess from a missing feature (L57), so
+    could_not_run never counts as failed, and journeys never block. Nothing is added to the problem repo.
+    A database reset before the browser check left the API suite green (6/6) in rehearsal 4.
+  evidence: runs 20261212-130305 (ws3) and 20261212-131323 (ws4); factory/journeys.py, factory/ui/journey.mjs
+  action: >-
+    ui.journeys: report by default (gate | off available). Fields match label, accessible name or
+    placeholder. Results with screenshots go to ui_check.md, the run state and FACTORY.md.
+  status: applied

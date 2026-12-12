@@ -201,6 +201,7 @@ floor:
   url: "${FLOOR_URL}"
   token_env: FLOOR_TOKEN
   interval_s: 60
+  idle_status: waiting_on_human   # before the first job: waiting_on_human (needs a person to give it the problem) or working
   count_from: "15:30"        # human_interventions counts from the reveal (practice runs before it are not counted)
 
 # New stories as GitHub issues in the problem repo (slides: "Pick up new issues"). An open issue created after
