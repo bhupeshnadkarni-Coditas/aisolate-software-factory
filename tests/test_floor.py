@@ -145,3 +145,13 @@ def test_dashboard_warns_before_the_big_screen_marks_us_stalled(paths, monkeypat
     assert dashboard._floor(cfg)["failing"]
     monkeypatch.delenv("FLOOR_URL")
     assert dashboard._floor(cfg) is None
+
+
+def test_tile_links_come_from_env_and_never_send_a_placeholder(monkeypatch):
+    cfg = {"floor": {"factory_repo": "${FACTORY_REPO_URL}"}}
+    monkeypatch.delenv("FACTORY_REPO_URL", raising=False)
+    assert floor._links(cfg) == {}                                           # unset → no link, no "${...}"
+    monkeypatch.setenv("FACTORY_REPO_URL", "https://github.com/x/factory")
+    assert floor._links(cfg) == {"repo": "https://github.com/x/factory", "factory": "https://github.com/x/factory"}
+    assert floor._links(cfg, "https://github.com/org/app") == {"repo": "https://github.com/org/app",
+                                                               "factory": "https://github.com/x/factory"}

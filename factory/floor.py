@@ -172,8 +172,9 @@ def _links(cfg: dict, repo_link: str = "") -> dict:
     out = {}
     if repo_link:
         out["repo"] = repo_link
-    fac = str(f.get("factory_repo") or "").strip()
-    if fac:
+    from .config import expand
+    fac = expand(str(f.get("factory_repo") or "")).strip()   # "${FACTORY_REPO_URL}" comes from .env
+    if fac and "${" not in fac and fac.startswith("http"):
         out["factory"] = fac
         out.setdefault("repo", fac)   # before a job: the tile's repo link is the factory itself
     return out
