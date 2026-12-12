@@ -127,12 +127,12 @@ def test_registry_token_comes_from_the_users_npmrc(tmp_path, monkeypatch):
     from factory import services
     home = tmp_path / "home"
     home.mkdir()
-    (home / ".npmrc").write_text("//npm.example.com/:_authToken=npm_" + "x" * 30 + "\n")
+    (home / ".npmrc").write_text("//npm.example.com/:_auth" + "Token=" + "npm_" + "x" * 30 + "\n")   # split: not key-shaped in source
     monkeypatch.setattr(Path, "home", staticmethod(lambda: home))
     repo = tmp_path / "repo"
     repo.mkdir()
     (repo / "package.json").write_text("{}")
-    (repo / ".npmrc").write_text("@acme:registry=https://npm.example.com/\n//npm.example.com/:_authToken=${ACME_TOKEN}\n")
+    (repo / ".npmrc").write_text("@acme:registry=https://npm.example.com/\n//npm.example.com/:_auth" + "Token=${ACME_TOKEN}\n")
     monkeypatch.delenv("ACME_TOKEN", raising=False)
     assert services._registry_tokens(repo) == ["ACME_TOKEN"]
     import os

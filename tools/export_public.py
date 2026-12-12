@@ -129,7 +129,10 @@ def main() -> int:
     neutralise(dest)
     bad = check(dest)
     if bad:
-        print("REFUSED — private content left:\n  " + "\n  ".join(bad))
+        for p in dest.iterdir():   # nothing stays in the public folder that failed the check
+            if p.name != ".git":
+                shutil.rmtree(p) if p.is_dir() else p.unlink()
+        print("REFUSED — private content left (public copy emptied, nothing to push):\n  " + "\n  ".join(bad))
         return 1
     n = sum(1 for p in dest.rglob("*") if p.is_file() and ".git" not in p.parts)
     print(f"public copy ready: {dest} ({n} files) — no banned word, no key, no .env value")
