@@ -161,3 +161,27 @@ def test_the_testers_red_commit_is_not_pushed_to_main(tmp_path, monkeypatch):
     pipeline.st_tester(ctx)
     assert git(repo, "rev-parse", "HEAD") != before          # committed locally
     assert git(remote, "rev-parse", "main") == before         # but NOT pushed: tests are red
+
+
+def test_a_red_result_never_reaches_main_the_attempt_goes_to_a_branch(tmp_path, monkeypatch):
+    """Rehearsal 5: the footer change broke an existing test; delivery pushed the red HEAD to main (-10).
+    Now main gets the last green commit + the trail, and the attempt is kept on factory/attempt-<run>."""
+    from factory.pipeline import _commit
+    remote, repo, ctx = _setup(tmp_path, monkeypatch)
+    delivery.st_checkout(ctx)
+    ctx.base_sha = git(repo, "rev-parse", "HEAD")
+    ctx.green_sha = ctx.base_sha
+    (repo / "api.ts").write_text("export const a = 2\n")
+    sha_green = _commit(ctx, "feat: part one (green)")
+    ctx.green_sha = sha_green
+    (repo / "api.ts").write_text("export const a = 3 // breaks an existing test\n")
+    ctx.run.state["tests"]["latest"] = "RED (22 passed, 1 failed)"
+    sha_red = _commit(ctx, "feat: part two (red)")
+    assert git(remote, "rev-parse", "main") == sha_green                  # the red commit was not pushed
+    ctx.run.state["outcome"] = "partial: final check failing"
+    delivery.st_deliver(ctx)
+    main = git(remote, "rev-parse", "main")
+    assert git(repo, "merge-base", "--is-ancestor", sha_green, main) == ""   # main = green + trail
+    assert git(remote, "rev-parse", "factory/attempt-" + ctx.run.id) == sha_red   # the work is kept
+    assert "attempt is on branch" in ctx.run.state["outcome"]
+    assert (repo / "FACTORY.md").exists() and (repo / "api.ts").read_text() == "export const a = 2\n"

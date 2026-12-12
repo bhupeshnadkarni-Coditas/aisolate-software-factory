@@ -57,6 +57,7 @@ class Ctx:
     req: dict = field(default_factory=lambda: {"criteria": []})
     tasks: list[dict] = field(default_factory=list)
     base_sha: str = ""
+    green_sha: str = ""           # the last commit made while the whole suite was green (main never goes past it)
     baseline_files: list[str] = field(default_factory=list)
     original: TestResult | None = None   # before ANY change
     last: TestResult | None = None       # at the last green commit (the ratchet)
@@ -134,6 +135,8 @@ def _tokens(ctx: Ctx) -> int:
 def _commit(ctx: Ctx, message: str) -> str:
     sha = gitops.commit(ctx.repo, message)
     ctx.run.state["commits"] += 1
+    if str((ctx.run.state.get("tests") or {}).get("latest") or "GREEN").startswith("GREEN"):
+        ctx.green_sha = sha       # same notion as the push guard: a commit made while the suite was green
     from .delivery import push  # push after every green commit (no-op when delivery mode is none)
     push(ctx)
     return sha
@@ -221,6 +224,7 @@ def st_baseline(ctx: Ctx):
         ctx.baseline_failing = set(failing_of(ctx.original))
         ctx.run.event("baseline", f"parked {', '.join(stale)} (unmet tests from an earlier attempt) → {ctx.original.summary()}")
     ctx.run.set_tests(ctx.original, "baseline")
+    ctx.green_sha = ctx.base_sha if ctx.original.ok else ""   # nothing is "green" if the repo starts red
     ctx.run.event("baseline", f"baseline is {ctx.original.summary()}")
     from . import typecheck
     ctx.check_cmd = typecheck.check_cmd(ctx.cfg, ctx.repo)

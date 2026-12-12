@@ -156,6 +156,23 @@ def st_deliver(ctx: Ctx):
         ctx.run.event("deliver", "delivery mode 'none' — commits stay local")
         return
     c = _cfg(ctx)
+    if _main(ctx) and not _green(ctx):
+        # The suite is red at the end (an existing test broken, or acceptance checks still failing): main is
+        # the submission and "break nothing" is the rule. The attempt is kept on a branch for the judges' git
+        # history; main gets the last green commit plus the trail.
+        from . import gitops
+        green = ctx.green_sha or ctx.base_sha
+        attempt = f"factory/attempt-{ctx.run.id}"
+        _git(ctx, "branch", "-f", attempt)
+        pushed = _git(ctx, "push", "-f", c.get("remote", "origin"), attempt, timeout=180).ok
+        gitops.reset_to(ctx.repo, green)
+        ctx.run.state["tests"]["latest"] = ctx.run.state["tests"].get("baseline") or "GREEN"
+        ctx.run.state["attempt_branch"] = attempt
+        ctx.run.state["outcome"] = (str(ctx.run.state.get("outcome") or "partial")
+                                    + f"; {c.get('base_branch', 'main')} kept at the last green commit {green[:8]}, "
+                                      f"the attempt is on branch {attempt}")
+        ctx.run.event("deliver", f"suite not green at the end → {c.get('base_branch', 'main')} stays at the last green "
+                                 f"commit {green[:8]}; the attempt is {'pushed as' if pushed else 'kept on local'} branch {attempt}")
     _changelog(ctx)
     try:   # the trail the judges read: factory-logs/, FACTORY.md, README (never stops delivery)
         from . import trail
