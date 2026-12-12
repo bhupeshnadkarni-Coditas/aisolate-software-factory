@@ -58,11 +58,12 @@ class WholeFileWorker(Worker):
         if feedback:
             user += f"\n\n# Your previous attempt FAILED. Test output:\n```\n{feedback}\n```"
         msgs = [{"role": "system", "content": self.system + NO_TOOLS}, {"role": "user", "content": user}]
-        reply = re.sub(r"<think>.*?</think>", "", self.gw.chat("coder", msgs, max_tokens=16000), flags=re.S)
+        cap = int((self.cfg.get("budgets") or {}).get("coder_max_tokens", 32000))   # reasoning models think inside it
+        reply = re.sub(r"<think>.*?</think>", "", self.gw.chat("coder", msgs, max_tokens=cap), flags=re.S)
         if not FILE_RE.search(reply):   # agent-trained models try to "explore" with tool calls (L33): re-ask once
             reply = re.sub(r"<think>.*?</think>", "", self.gw.chat("coder", msgs + [
                 {"role": "assistant", "content": reply[:2000]}, {"role": "user", "content": REASK}],
-                max_tokens=16000), flags=re.S)
+                max_tokens=cap), flags=re.S)
         changed = []
         for path, body in FILE_RE.findall(reply):
             path = path.strip().strip("`")
