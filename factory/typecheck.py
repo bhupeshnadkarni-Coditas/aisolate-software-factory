@@ -47,8 +47,16 @@ def errors(repo: Path, cmd: str, timeout: int = 300) -> tuple[bool, list[str], s
 
 
 def new_errors(current: list[str], baseline: set[str], protected: list[str]) -> list[str]:
+    """Errors the coder is blamed for: new since the baseline and not inside a protected file. tsc in a
+    workspace package reports paths relative to that package (test/x.ts) while protected paths are relative
+    to the repo (apps/api/test/x.ts): match on the tail (12 Dec: every attempt was rejected for the
+    Tester's own type errors)."""
     prot = {p.replace("\\", "/") for p in protected or []}
-    return [e for e in current if e not in baseline and e.split(": ", 1)[0] not in prot]
+
+    def protected_file(path: str) -> bool:
+        path = path.replace("\\", "/").lstrip("./")
+        return path in prot or any(p.endswith("/" + path) for p in prot)
+    return [e for e in current if e not in baseline and not protected_file(e.split(": ", 1)[0])]
 
 
 def with_lines(raw: str, keep: list[str], limit: int = 12) -> list[str]:

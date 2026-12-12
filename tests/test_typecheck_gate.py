@@ -32,3 +32,12 @@ def test_off_switch_and_python_repos(tmp_path):
     assert T.check_cmd({"gates": {"type_check": False}}, tmp_path) == ""
     assert T.check_cmd({"target": {}}, tmp_path) == ""   # no tsconfig → nothing to check
     assert T.check_cmd({"target": {"check_cmd": "mypy ."}}, tmp_path) == "mypy ."
+
+
+def test_protected_file_errors_match_package_relative_paths():
+    """tsc inside apps/api reports test/x.ts; the protected list says apps/api/test/x.ts (12 Dec)."""
+    from factory.typecheck import new_errors
+    errs = ["test/factory-acceptance.test.ts: TS18046: 'tank' is of type 'unknown'.",
+            "src/db/schema-autoplan.ts: TS2554: Expected 2 arguments, but got 1."]
+    out = new_errors(errs, set(), ["apps/api/test/factory-acceptance.test.ts"])
+    assert out == ["src/db/schema-autoplan.ts: TS2554: Expected 2 arguments, but got 1."]

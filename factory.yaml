@@ -137,9 +137,9 @@ budgets:
   ui_attempts: 1            # fix rounds for UI blockers
   fixup_attempts: 2         # extra tries if the final check (incl. held-out tests) fails
   run_wall_clock_min: 90    # hard stop; final report is always written
-  max_run_tokens: 400000    # whole run: past this, stop building and go to the final check
+  max_run_tokens: 900000    # whole run: past this, stop building and go to the final check (no organiser limit, 12 Dec)
   max_task_tokens: 150000   # one task: past this, stop retrying it (repo stays at last green)
-  tester_max_tokens: 16000  # one Tester reply = two whole test files; thinking models need room (L31)
+  tester_max_tokens: 24000  # one Tester reply = two whole test files; thinking models need room (L31; cut off at 16k on 12 Dec)
 
 # The assembly line: stations run in this order (see factory/pipeline.py for the list).
 pipeline: [scout, checkout, baseline, analyst, planner, tester, build, ui_check, review, final, deliver]

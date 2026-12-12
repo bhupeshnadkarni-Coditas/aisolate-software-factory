@@ -108,9 +108,17 @@ def run_factory(cfg: dict, request: str) -> Run:
             else:   # declared in factory.yaml under extra_stations (Story 36)
                 extra_stations.run(ctx, name)
     except Exception as e:  # the factory must ALWAYS end with a report
+        import traceback
         run.state["outcome"] = run.state["outcome"] or f"error: {e}"
         run.stuck(f"error: {str(e)[:120]}")
         run.event("error", f"factory stopped: {e}")
+        _write(run.dir / "traceback.txt", traceback.format_exc())
+        try:   # the trail and the attempt branch still matter to the judges (12 Dec: two crashed runs lost both)
+            if "deliver" in STATIONS and ctx.branch is not None and run.state.get("tests"):
+                run.state["tests"]["latest"] = "RED (crashed)"   # never push a crashed HEAD to main
+                STATIONS["deliver"](ctx)
+        except Exception as e2:
+            run.event("deliver", f"delivery after the crash failed too: {str(e2)[:120]}")
     finally:
         try:
             services.down(ctx)
