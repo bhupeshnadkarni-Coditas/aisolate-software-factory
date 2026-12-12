@@ -57,9 +57,9 @@ def copy_logs(run_dir: Path, repo: Path, run_id: str) -> Path:
 
 
 def _interventions(t0: float, t1: float) -> list[dict]:
-    from .floor import HUMAN
+    from .floor import _path
     try:
-        rows = [json.loads(x) for x in HUMAN.read_text(encoding="utf-8").splitlines() if x.strip()]
+        rows = [json.loads(x) for x in _path("interventions.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
     except (OSError, ValueError):
         return []
     return [r for r in rows if t0 <= r.get("ts", 0) <= t1]

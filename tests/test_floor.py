@@ -32,11 +32,11 @@ def server():
 
 @pytest.fixture
 def paths(tmp_path, monkeypatch):
+    from factory import control
     runs = tmp_path / "runs"
     ctl = runs / "control"
-    for name, val in {"RUNS": runs, "CTL": ctl, "JOB": ctl / "job.json", "HUMAN": ctl / "interventions.jsonl",
-                      "LOCK": ctl / "floor.lock", "LOG": ctl / "floor.log"}.items():
-        monkeypatch.setattr(floor, name, val)
+    monkeypatch.setattr(floor, "RUNS", runs)
+    monkeypatch.setattr(control, "CONTROL", ctl)
     return runs, ctl
 
 
@@ -63,7 +63,8 @@ def test_a_whole_job_is_reported_and_every_message_is_accepted(server, paths, mo
            "pipeline": ["scout", "checkout", "baseline", "analyst", "planner", "tester", "build", "review", "final", "deliver"]}
     rep = floor.Reporter(cfg)
     rep.tick()
-    assert codes == []                                    # no job yet: nothing is sent
+    assert state["status"] == "waiting_on_human"          # no job yet: "ready, waiting for a job" — never done
+    codes.clear()
     j = floor.job_start("Add the voyage API", floor.stages_for(cfg))
     assert j["stages"][0] == "intake" and "checkout" not in j["stages"]
     rep.tick()                                            # pipeline + first heartbeat

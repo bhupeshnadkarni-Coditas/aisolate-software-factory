@@ -26,11 +26,24 @@ from pathlib import Path
 from .config import ROOT
 
 RUNS = ROOT / "runs"
-CTL = RUNS / "control"
-JOB = CTL / "job.json"
-HUMAN = CTL / "interventions.jsonl"
-LOCK = CTL / "floor.lock"
-LOG = CTL / "floor.log"
+
+
+class _Ctl:
+    """Paths inside the control folder, resolved at use time so they follow control.CONTROL (tests move it)."""
+    def __truediv__(self, name):
+        from . import control
+        return control.CONTROL / name
+
+    def mkdir(self, **kw):
+        from . import control
+        control.CONTROL.mkdir(**kw)
+
+
+CTL = _Ctl()
+
+
+def _path(name: str) -> Path:
+    return CTL / name
 STATUSES = ("working", "blocked", "waiting_on_human", "done")
 # station events that are part of another stage on the screen
 ALIAS = {"commit": "build", "rollback": "build", "test": "build", "change": "build", "verify": "final",
@@ -46,7 +59,7 @@ def _read(p: Path, default):
 
 
 def job() -> dict:
-    return _read(JOB, {})
+    return _read(_path("job.json"), {})
 
 
 def job_start(label: str, stages: list[str], repo: str = "") -> dict:
@@ -57,7 +70,7 @@ def job_start(label: str, stages: list[str], repo: str = "") -> dict:
         note_intervention("restart", f"factory restarted after: {old.get('label', '')[:80]}")
     j = {"id": time.strftime("%Y%m%d-%H%M%S"), "started": time.time(), "label": label[:200],
          "stages": stages, "repo": repo, "finished": None, "outcome": None, "message": "", "done_sent": False}
-    JOB.write_text(json.dumps(j, indent=2), encoding="utf-8")
+    _path("job.json").write_text(json.dumps(j, indent=2), encoding="utf-8")
     return j
 
 
@@ -66,14 +79,14 @@ def job_end(outcome: str, message: str) -> None:
     if not j:
         return
     j.update(finished=time.time(), outcome=outcome, message=message[:300])
-    JOB.write_text(json.dumps(j, indent=2), encoding="utf-8")
+    _path("job.json").write_text(json.dumps(j, indent=2), encoding="utf-8")
 
 
 def note_intervention(kind: str, message: str) -> None:
     """Honest running total of times a person typed, approved or fixed something (the guide: 'we check')."""
     try:
         CTL.mkdir(parents=True, exist_ok=True)
-        with HUMAN.open("a", encoding="utf-8") as f:
+        with _path("interventions.jsonl").open("a", encoding="utf-8") as f:
             f.write(json.dumps({"ts": time.time(), "kind": kind, "message": message[:200]}) + "\n")
     except OSError:
         pass
@@ -92,7 +105,7 @@ def _day() -> float:
 def interventions(since: float | None = None) -> list[dict]:
     since = _day() if since is None else since
     try:
-        rows = [json.loads(x) for x in HUMAN.read_text(encoding="utf-8").splitlines() if x.strip()]
+        rows = [json.loads(x) for x in _path("interventions.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
     except (OSError, ValueError):
         return []
     return [r for r in rows if r.get("ts", 0) >= since]
@@ -240,7 +253,8 @@ def send(cfg: dict, event: dict) -> int:
         return 0
     body = json.dumps(event).encode()[:32_000]
     req = urllib.request.Request(url, data=body, method="POST", headers={
-        "Content-Type": "application/json", **({"Authorization": f"Bearer {tok}"} if tok else {})})
+        "Content-Type": "application/json", "User-Agent": "aisolate-software-factory/1.0",   # Python's default
+        **({"Authorization": f"Bearer {tok}"} if tok else {})})                                # UA gets a 403
     code, reply = 0, ""
     try:
         with urllib.request.urlopen(req, timeout=5) as r:
@@ -250,7 +264,7 @@ def send(cfg: dict, event: dict) -> int:
     except Exception as e:   # a report must never crash the factory
         reply = str(e)[:200]
     try:
-        with LOG.open("a", encoding="utf-8") as f:
+        with _path("floor.log").open("a", encoding="utf-8") as f:
             f.write(json.dumps({"ts": time.strftime("%H:%M:%S"), "type": event.get("type"), "stage": event.get("stage"),
                                 "status": event.get("status"), "code": code, "reply": reply[:300]}) + "\n")
     except OSError:
@@ -260,12 +274,12 @@ def send(cfg: dict, event: dict) -> int:
 
 def _own_lock(me: str) -> bool:
     """Exactly one reporter sends: the dashboard's and the run's threads share this lock."""
-    lk = _read(LOCK, {})
+    lk = _read(_path("floor.lock"), {})
     if lk.get("owner") not in (None, me) and time.time() - lk.get("ts", 0) < 15:
         return False
     try:
         CTL.mkdir(parents=True, exist_ok=True)
-        LOCK.write_text(json.dumps({"owner": me, "ts": time.time()}), encoding="utf-8")
+        _path("floor.lock").write_text(json.dumps({"owner": me, "ts": time.time()}), encoding="utf-8")
     except OSError:
         return False
     return True
@@ -288,12 +302,25 @@ class Reporter:
         if not _conf(self.cfg)[0] or not _own_lock(self.me):
             return
         j = job()
-        if not j:
+        if not j:   # no job yet today: the tile shows the factory is up and waiting for one (never 'done')
+            if self.job_id != "idle":
+                code = send(self.cfg, {"type": "pipeline", "stages": stages_for(self.cfg), "stage": "intake"})
+                if not 200 <= code < 300:
+                    return            # stages not accepted: try again next tick (heartbeats need them first)
+                self.job_id, self.last = "idle", 0.0
+            if time.time() - self.last >= self.every:
+                send(self.cfg, {"type": "heartbeat", "stage": "intake", "status": "waiting_on_human",
+                                "now": "Ready: waiting for the problem statement", "agents_active": 0,
+                                "human_interventions": len(interventions()), "tests": {"passed": 0, "failed": 0},
+                                "usage": {"llm_calls": 0, "by_model": []}})
+                self.last = time.time()
             return
         if j["id"] != self.job_id:        # a new job: tell the screen our stages first
-            self.job_id, self.last_key = j["id"], None
+            code = send(self.cfg, {"type": "pipeline", "stages": j.get("stages") or stages_for(self.cfg), "stage": "intake"})
+            if not 200 <= code < 300:
+                return            # not accepted: try again next tick
+            self.job_id, self.last_key, self.last = j["id"], None, 0.0   # the new job's first beat goes at once
             self.seen_human = len(interventions())
-            send(self.cfg, {"type": "pipeline", "stages": j.get("stages") or stages_for(self.cfg), "stage": "intake"})
         hb = snapshot(self.cfg)
         if hb is None:
             return
@@ -307,7 +334,7 @@ class Reporter:
             send(self.cfg, {"type": "done", "message": msg[:200], **({"links": hb["links"]} if "links" in hb else {}),
                             "usage": hb["usage"], "tests": hb["tests"]})
             j["done_sent"] = True
-            JOB.write_text(json.dumps(j, indent=2), encoding="utf-8")
+            _path("job.json").write_text(json.dumps(j, indent=2), encoding="utf-8")
             self.last, self.last_key = time.time(), (hb["stage"], hb["status"])
             return
         key = (hb["stage"], hb["status"])
