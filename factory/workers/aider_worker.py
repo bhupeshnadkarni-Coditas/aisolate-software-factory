@@ -33,9 +33,13 @@ class AiderWorker(ExternalWorker):
         if not exe:
             return {"note": "aider not installed (uv tool install --python 3.12 aider-chat)"}
         o = self.opts
+        # a slow endpoint (e.g. a shared GPU at ~15 tokens/s) gets its own, longer limit: providers[].timeout_s
+        ptime = next((int(p.get("timeout_s") or 0) for p in self.cfg.get("providers", []) if p.get("name") == provider), 0)
+        call_s = max(int(self.cfg["budgets"]["llm_timeout_s"]), ptime)
+        run_s = max(int(o.get("timeout_s", 900)), ptime + 120)
         cmd = [exe, "--model", f"openai/{model}", "--openai-api-base", base_url,
                "--edit-format", o.get("edit_format", "whole"), "--map-tokens", str(o.get("map_tokens", 1024)),
-               "--timeout", str(self.cfg["budgets"]["llm_timeout_s"]),
+               "--timeout", str(call_s),
                "--yes-always", "--no-auto-commits", "--no-dirty-commits", "--no-gitignore",
                "--no-check-update", "--no-analytics", "--no-show-model-warnings", "--no-pretty",
                "--no-stream", "--no-fancy-input", "--no-detect-urls", "--no-suggest-shell-commands",
@@ -47,7 +51,7 @@ class AiderWorker(ExternalWorker):
         t0 = time.time()
         try:
             p = subprocess.run(cmd, cwd=self.repo, env=env, capture_output=True, text=True, encoding="utf-8",
-                               errors="replace", timeout=o.get("timeout_s", 900), stdin=subprocess.DEVNULL)
+                               errors="replace", timeout=run_s, stdin=subprocess.DEVNULL)
             out = p.stdout + p.stderr
         except subprocess.TimeoutExpired as e:   # count what it spent before the timeout (Story 33)
             part = "".join(x.decode("utf-8", "replace") if isinstance(x, bytes) else (x or "")

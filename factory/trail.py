@@ -16,7 +16,7 @@ from pathlib import Path
 LOG_DIR = "factory-logs"
 COPY = ["events.jsonl", "llm_calls.jsonl", "status_log.md", "status.md", "codebase_brief.md", "clarifications.md",
         "clarifications.json", "verification.md", "review.md", "ui_check.md", "plan.json", "status_push.log"]
-COPY_GLOBS = ["requirements.v*.json", "change-v*.md", "notes-*.md"]
+COPY_GLOBS = ["requirements.v*.json", "change-v*.md", "notes-*.md", "ui/*/journeys/*.json", "ui/*/journeys/*.png"]
 COPY_DIRS = ["handoffs", "prompts"]
 SECRET = re.compile(r"(npm_[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|sk-[A-Za-z0-9_\-]{20,}"
                     r"|nvapi-[\w\-]{20,}|gsk_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_\-]{30,}|_authToken=\S+"
@@ -49,6 +49,9 @@ def copy_logs(run_dir: Path, repo: Path, run_id: str) -> Path:
             continue
         out = dest / src.relative_to(run_dir)
         out.parent.mkdir(parents=True, exist_ok=True)
+        if src.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
+            shutil.copy(src, out)
+            continue
         try:
             out.write_text(scrub(src.read_text(encoding="utf-8", errors="replace"), secrets), encoding="utf-8")
         except OSError:
@@ -110,6 +113,10 @@ def run_summary(ctx) -> str:
         "- A **Reviewer** agent and the repo's own linter checked the diff; the UI check opened the app at phone, tablet"
         " and desktop size when the change touched the screen; an **Arbiter** judged test-vs-code when a test kept failing.",
         "", "### Acceptance criteria → evidence", *(crit or ["- (none recorded)"]), "",
+        *(["### Clicked through in a real browser (journeys, report only)",
+           *[f"- {'✅' if j['status'] == 'passed' else '❌' if j['status'] == 'failed' else '⚠️ could not run'} "
+             f"{j.get('id')} ({j.get('criterion') or '—'}) {j.get('title') or ''}" for j in s.get("journeys") or []], ""]
+          if s.get("journeys") else []),
         *pr_lines(s.get("clarify")),
         "### Where it got stuck", *(stuck or ["- Nowhere worth noting."]), "",
         "### What a person did", *(people or ["- Nothing: no person typed, approved or fixed anything during this run."]), "",

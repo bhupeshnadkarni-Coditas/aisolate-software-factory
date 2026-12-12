@@ -16,6 +16,7 @@ target:
 
 ui:
   report_only: true             # unknown app: UI findings are reported in the trail, never sent to the coder as blockers
+  journeys: report              # click-through journeys in a real browser: evidence in ui_check.md and FACTORY.md
 
 services:
   up: auto                      # docker compose up -d --wait when the repo has a compose file

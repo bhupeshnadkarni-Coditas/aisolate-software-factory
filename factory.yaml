@@ -9,6 +9,7 @@ providers:
   - name: nvidia
     base_url: https://integrate.api.nvidia.com/v1
     api_key_env: [NVIDIA_API_KEY, NVIDIA_API_KEY2]   # rotated on rate limits; a missing one is skipped
+    timeout_s: 240              # whole-file replies from a 550B model take minutes; 90 s tripped its breaker (12 Dec)
   - name: groq
     base_url: https://api.groq.com/openai/v1
     api_key_env: [GROQ_API_KEY, GROQ_API_KEY2, GROQ_API_KEY3]   # rotated on rate limits
@@ -200,7 +201,7 @@ floor:
   url: "${FLOOR_URL}"
   token_env: FLOOR_TOKEN
   interval_s: 60
-  count_from: "14:00"        # human_interventions counts from the reveal (practice runs before it are not counted)
+  count_from: "15:30"        # human_interventions counts from the reveal (practice runs before it are not counted)
 
 # New stories as GitHub issues in the problem repo (slides: "Pick up new issues"). An open issue created after
 # `since` becomes its own feature request; its last commit says "Closes #N". `factory run` builds new issues before
@@ -227,6 +228,8 @@ ui:
   always: false
   routes: []                         # always check these; the Analyst adds routes from the request
   axe_block_impacts: [critical, serious]
+  journeys: report                   # click through the app like a person (factory/journeys.py): report | gate | off
+  max_journeys: 4                    # one Tester call writes them (~1-3k tokens); the browser run is free
   axe_known: []                      # violation ids that exist before the change (design-system level)
   viewports:                         # every screen size is measured; vision: false = measured but not sent to the vision model (tokens)
     phone:   {width: 390, height: 844, touch: true, scale: 2}
@@ -300,10 +303,9 @@ dashboard:
   urgent_before_min: 5     # any clock entry turns red this close
   stale_min: 10            # red "no update from the factory" after this long without a heartbeat
   clock:
-    "13:45": "factory repo pushed (judged at 14:00)"
-    "14:00": "problem reveal — hands off"
-    "15:30": "freeze — stop & deliver (confirm time on the board)"
-    "16:00": "demo"
+    "15:15": "factory repo pushed (judged at 15:30)"
+    "15:30": "problem reveal — hands off"
+    # add the freeze when it is announced (Settings tab → Competition clock): a label with "freeze" drives Stop & deliver
 
 # Arbiter (L13/L20/L27): when the same acceptance tests fail twice, judge test vs. client criterion;
 # tests judged wrong are REWRITTEN by the Tester (never waived) and the suite runs again. ~2 calls, only when stuck.

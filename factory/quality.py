@@ -15,6 +15,7 @@ from pathlib import Path
 
 from . import gitops
 from .config import ROOT
+from . import journeys
 from .pipeline import Ctx, _attempt, _commit, _task_text, station
 from .shell import tail
 
@@ -255,11 +256,21 @@ def st_ui_check(ctx: Ctx):
                 if not r.ok:
                     b.append(f"end-to-end journeys fail (`{e2e}`):\n{tail(r.output, 25)}")
             return b, [note], []
+        tag = f"check-{int(time.time())}"
+        jres, jnote = [], ""
         try:
-            shots = _shoot(ctx, routes, f"check-{int(time.time())}")
+            shots = _shoot(ctx, routes, tag)
+            if journeys.mode(ctx.cfg) != "off":   # step 7: click through the app like a person
+                jres, jnote = journeys.check(ctx, routes, ctx.run.dir / "ui" / tag / "journeys")
         finally:
             _stop(proc)
         b, m = _ui_problems(ctx, shots)
+        ctx.journey_results, ctx.journey_note = jres, jnote
+        if jres or jnote:
+            m = m + [f"click-through journeys: {journeys.summary(jres) if jres else jnote}"]
+        if journeys.mode(ctx.cfg) == "gate":   # only a failed EXPECTATION blocks, never "could not run" (L57)
+            b = b + [f"journey {r['id']} ({r.get('criterion')}) fails: {r.get('error', '')[:200]}"
+                     for r in jres if r["status"] == "failed"]
         if e2e:
             r = gitops.run(e2e, ctx.repo, timeout=900)
             if not r.ok:
@@ -278,12 +289,20 @@ def st_ui_check(ctx: Ctx):
     if blockers:
         ctx.run.stuck(f"UI: {blockers[0][:90]}")
         fixed = _fix_round(ctx, "ui", blockers, lambda: check()[0])  # recheck = automated checks
+    jres = getattr(ctx, "journey_results", []) or []
+    jpart = (["", "## Click-through journeys (a person's path in a real browser)",
+              f"Mode: {journeys.mode(ctx.cfg)}. {journeys.summary(jres) if jres else getattr(ctx, 'journey_note', '')}",
+              *journeys.lines(jres)] if (jres or getattr(ctx, "journey_note", "")) else [])
     report = "\n".join(["# UI check", "", f"Routes: {routes}", "", "## Blockers", *(f"- {b}" for b in blockers or ["none"]),
-                        "", "## Minor", *(f"- {m}" for m in minors or ["none"]), "", "## Screenshots",
+                        "", "## Minor", *(f"- {m}" for m in minors or ["none"]), *jpart, "", "## Screenshots",
                         *(f"- {s['route']} {s['viewport']}: {s['screenshot']}" for s in shots)])
     (ctx.run.dir / "ui_check.md").write_text(report + "\n", encoding="utf-8")
     ctx.run.state["ui"] = {"routes": routes, "blockers": len(blockers), "minor": len(minors), "fixed": fixed,
                            "screenshots": [s["screenshot"] for s in shots]}
+    if jres:
+        ctx.run.state["journeys"] = [{k: r.get(k) for k in ("id", "criterion", "title", "status", "error", "screenshot")}
+                                     for r in jres]
+        ctx.run.event("ui_check", f"click-through journeys: {journeys.summary(jres)}")
     ctx.run.handoff("ui_check", f"routes {routes}, criteria, running app", report,
                     "Checked like a user at every configured screen size: measured tap targets, overflow, overlap, text size, accessibility, visual review.")
     ctx.run.stuck("nothing")
