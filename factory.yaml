@@ -65,7 +65,7 @@ models:                                   # names come from .env when set (e.g. 
   review:                                 # tester, reviewer, arbiter — a DIFFERENT family from the coder on Groq
     openrouter: "${OPENROUTER_MODEL_REVIEW:-z-ai/glm-5.3-flash}"
     aifwd: "${AIFWD_MODEL:-qwen3-coder-next}"   # last resort only: the organisers allow their model for any role
-    nvidia: "${NVIDIA_MODEL_REVIEW:-nvidia/nemotron-3-ultra-550b-a55b}"
+    nvidia: "${NVIDIA_MODEL_REVIEW:-}"       # 12 Dec: NVIDIA's reasoning models burn the Tester's whole reply budget thinking; empty = Tester/Reviewer skip NVIDIA
     groq: "${GROQ_MODEL_REVIEW:-openai/gpt-oss-120b}"
     zai: "${ZAI_MODEL_REVIEW:-glm-4.7-flash}"
     cloudflare: "${CLOUDFLARE_MODEL_REVIEW:-@cf/openai/gpt-oss-120b}"

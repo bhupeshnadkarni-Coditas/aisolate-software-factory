@@ -36,6 +36,7 @@ class WholeFileWorker(Worker):
     def __init__(self, cfg: dict, gateway, repo: Path):
         opts = cfg.get("workers", {}).get("wholefile", {})
         self.gw, self.repo, self.budget = gateway, repo, opts.get("context_chars", 60_000)
+        self.max_tokens = int((cfg.get("budgets") or {}).get("coder_max_tokens", 32000))   # reasoning models think inside it
         self.system = (ROOT / "prompts" / "coder.md").read_text(encoding="utf-8") + FORMAT
 
     def _context(self, focus: list[str] | None) -> str:
@@ -58,7 +59,7 @@ class WholeFileWorker(Worker):
         if feedback:
             user += f"\n\n# Your previous attempt FAILED. Test output:\n```\n{feedback}\n```"
         msgs = [{"role": "system", "content": self.system + NO_TOOLS}, {"role": "user", "content": user}]
-        cap = int((self.cfg.get("budgets") or {}).get("coder_max_tokens", 32000))   # reasoning models think inside it
+        cap = self.max_tokens
         reply = re.sub(r"<think>.*?</think>", "", self.gw.chat("coder", msgs, max_tokens=cap), flags=re.S)
         if not FILE_RE.search(reply):   # agent-trained models try to "explore" with tool calls (L33): re-ask once
             reply = re.sub(r"<think>.*?</think>", "", self.gw.chat("coder", msgs + [

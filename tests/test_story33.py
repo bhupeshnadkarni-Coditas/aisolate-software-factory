@@ -486,3 +486,11 @@ def test_failing_why_is_display_only(tmp_path):
     assert rows["AC5: total is a heading"]["kind"] == "not_found" and rows["AC5: total is a heading"]["flags"]
     assert rows["AC3: three rows"]["kind"] == "value" and not rows["AC3: three rows"]["flags"]
     assert ctx.run.state["outcome"] == "partial" and "display only" in events[-1]
+
+
+def test_wholefile_worker_reads_its_reply_cap_from_config(tmp_path):
+    """12 Dec: a cap read from self.cfg crashed the live run (the worker has no cfg attribute)."""
+    from factory.workers.wholefile import WholeFileWorker
+    w = WholeFileWorker({"budgets": {"coder_max_tokens": 12345}, "workers": {}}, None, tmp_path)
+    assert w.max_tokens == 12345
+    assert WholeFileWorker({"workers": {}}, None, tmp_path).max_tokens == 32000
