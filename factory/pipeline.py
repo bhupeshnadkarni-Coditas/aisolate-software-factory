@@ -370,10 +370,10 @@ def st_tester(ctx: Ctx):
         gitops.reset_to(ctx.repo, ctx.base_sha)
         ctx.run.event("tester", f"tests broke the existing suite ({res.summary()}) — discarded")
         return
-    sha = _commit(ctx, "test: acceptance tests from the ticket (factory Tester)")
     ctx.visible_test, ctx.last = vis, res
+    ctx.run.set_tests(res)   # BEFORE the commit: the push guard reads it (a red test commit must not reach main)
+    sha = _commit(ctx, "test: acceptance tests from the ticket (factory Tester)")
     ctx.protected.append(vis)
-    ctx.run.set_tests(res)
     if held in files:
         ctx.heldout = (held, files[held])
         sealed = ctx.run.dir / "heldout"   # kept in the run folder (audit trail), NOT in the repo
@@ -823,11 +823,11 @@ def _check_changes(ctx: Ctx) -> bool:
                 (ctx.repo / vis).write_text(before, encoding="utf-8")
             tests_msg = "updated tests broke the suite — previous acceptance tests kept"
         else:
-            sha = _commit(ctx, f"test: acceptance tests updated for client change v{v} (factory Tester)")
             ctx.visible_test, ctx.last = vis, res
+            ctx.run.set_tests(res)   # before the commit, so a red test commit is not pushed to main
+            sha = _commit(ctx, f"test: acceptance tests updated for client change v{v} (factory Tester)")
             if vis not in ctx.protected:
                 ctx.protected.append(vis)
-            ctx.run.set_tests(res)
             tests_msg = f"acceptance tests updated ({sha[:8]}) → {res.summary()}"
             if held in files_t:
                 ctx.heldout = (held, files_t[held])

@@ -494,7 +494,7 @@
         </div>
         <div class="field mode-change hidden" style="grid-column:1/-1"><p class="notice" style="margin:0">The change is picked up before the running job's next task: criteria, acceptance tests and the remaining plan are updated (~3 model calls); finished tasks are kept. No profile or folder needed.</p></div>
         <div class="field mode-run"><label for="profileSel">Profile (models, commands, delivery for this target)</label><select id="profileSel"></select></div>
-        <div class="field mode-feature mode-document mode-run"><label for="repoIn">Codebase: a GitHub URL, owner/name or folder (blank = the profile's; in document mode blank = a NEW project)</label><input type="text" id="repoIn"></div>
+        <div class="field mode-repo"><label for="repoIn">Codebase: a GitHub URL, owner/name or folder (blank = the profile's; in document mode blank = a NEW project)</label><input type="text" id="repoIn"></div>
         <div class="field mode-document hidden"><label for="tplSel">Project template</label><select id="tplSel"></select></div>
         <div class="field mode-document hidden"><label for="newProj">New project folder</label><input type="text" id="newProj"></div>
       </div>
@@ -969,6 +969,7 @@ document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener(
   const m = document.querySelector('input[name=mode]:checked').value;
   document.querySelectorAll(".mode-document").forEach((e) => e.classList.toggle("hidden", m !== "document"));
   document.querySelectorAll(".mode-feature").forEach((e) => e.classList.toggle("hidden", m !== "feature"));
+  document.querySelectorAll(".mode-repo").forEach((e) => e.classList.toggle("hidden", m === "change"));
   document.querySelectorAll(".mode-change").forEach((e) => e.classList.toggle("hidden", m !== "change"));
   document.querySelectorAll(".mode-run").forEach((e) => e.classList.toggle("hidden", m === "change" || (m === "document" && e.classList.contains("mode-feature"))));
   $("btnStart").textContent = m === "change" ? "✉ Send the change" : "▶ Start the factory";

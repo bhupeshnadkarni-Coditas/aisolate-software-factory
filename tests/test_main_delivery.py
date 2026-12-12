@@ -137,3 +137,27 @@ def test_registry_token_comes_from_the_users_npmrc(tmp_path, monkeypatch):
     assert services._registry_tokens(repo) == ["ACME_TOKEN"]
     import os
     assert os.environ["ACME_TOKEN"].startswith("npm_")
+
+
+def test_the_testers_red_commit_is_not_pushed_to_main(tmp_path, monkeypatch):
+    """TDD: the Tester's tests fail by design. That commit must wait for the first green commit (rehearsal 4
+    pushed it alone: a freeze at that moment would leave main with failing tests, -10 points)."""
+    from factory import pipeline
+    from factory.shell import TestResult
+    remote, repo, ctx = _setup(tmp_path, monkeypatch)
+    delivery.st_checkout(ctx)
+    before = git(remote, "rev-parse", "main")
+    ctx.original = TestResult(True, 5, 0, "")
+    ctx.brief = SimpleNamespace(acceptance_paths=lambda: ("t/factory-acceptance.test.ts", "t/factory-heldout.test.ts"))
+    ctx.visible_test, ctx.heldout, ctx.protected, ctx.req, ctx.gw, ctx.packs = "", None, [], {"criteria": []}, None, []
+    monkeypatch.setattr(pipeline.agents, "tester", lambda *a, **k: ({"t/factory-acceptance.test.ts": "it('x', () => {})\n"}, "ok"))
+    monkeypatch.setattr(pipeline, "_preflight_tests", lambda ctx, files: files)
+    monkeypatch.setattr(pipeline, "_judge_checks", lambda ctx: "")
+    monkeypatch.setattr(pipeline, "_tests", lambda ctx: TestResult(False, 5, 3, ""))
+    monkeypatch.setattr(pipeline, "_tester_extra", lambda ctx: "")
+    monkeypatch.setattr(pipeline, "_literal_rules", lambda ctx, role: "")
+    ctx.run.handoff = lambda *a: None
+    ctx.run.set_tests = lambda res, label="latest": ctx.run.state["tests"].__setitem__(label, res.summary())
+    pipeline.st_tester(ctx)
+    assert git(repo, "rev-parse", "HEAD") != before          # committed locally
+    assert git(remote, "rev-parse", "main") == before         # but NOT pushed: tests are red
