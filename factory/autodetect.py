@@ -89,14 +89,67 @@ def detect(repo: Path) -> dict:
         steps += [runs(x) for x in (mig, seed) if x]
     out["setup_cmd"] = " && ".join(steps)
     out["services_up"] = "docker compose up -d --wait" if any((repo / c).exists() for c in COMPOSE) else ""
+    out["serve_cmd"], out["serve_url"] = _serve(repo, pm, s)
+    out["e2e_cmd"] = _e2e(repo, pm, s)
     return out
+
+
+def _pkgs(repo: Path) -> list[tuple[str, dict, Path]]:
+    from .preflight import workspace_dirs
+    out = []
+    for d in workspace_dirs(repo)[1:]:
+        try:
+            pj = json.loads((d / "package.json").read_text(encoding="utf-8"))
+            out.append((pj.get("name") or d.name, pj, d))
+        except (OSError, ValueError):
+            pass
+    return out
+
+
+def _port(d: Path) -> int:
+    for f in ("vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs"):
+        p = d / f
+        if p.exists():
+            m = re.search(r"\bport\s*:\s*(\d{2,5})", p.read_text(encoding="utf-8", errors="replace"))
+            return int(m.group(1)) if m else 5173
+    return 0
+
+
+def _serve(repo: Path, pm: str, s: dict) -> tuple[str, str]:
+    """How to run the app for the UI check: the repo's `dev` script (web + API), on the Vite port."""
+    web = next(((n, pj, d) for n, pj, d in _pkgs(repo) if _port(d)), None)
+    port = _port(repo) or (_port(web[2]) if web else 0)
+    if not port:
+        return "", ""
+    if "dev" in s:
+        cmd = f"{pm} run dev"
+    elif web and "dev" in (web[1].get("scripts") or {}):
+        cmd = f"pnpm --filter {web[0]} dev" if pm == "pnpm" else f"{pm} run dev --prefix {web[2].relative_to(repo).as_posix()}"
+    else:
+        return "", ""
+    return cmd, f"http://localhost:{port}"
+
+
+def _e2e(repo: Path, pm: str, s: dict) -> str:
+    """The repo's own browser tests (Playwright), if it has them."""
+    for name in ("test:e2e", "e2e", "test:ui", "playwright"):
+        if name in s:
+            return f"{pm} run {name}"
+    for n, pj, d in _pkgs(repo):
+        sc = pj.get("scripts") or {}
+        for name in ("test:e2e", "e2e"):
+            if name in sc:
+                return f"pnpm --filter {n} {name}" if pm == "pnpm" else f"{pm} run {name} --prefix {d.relative_to(repo).as_posix()}"
+    if any(repo.glob("playwright.config.*")):
+        return "npx playwright test --reporter=line"
+    return ""
 
 
 def apply(cfg: dict, repo: Path) -> list[str]:
     """Fill every "auto" value from the repo. Returns what was decided (for the run log)."""
     found, said = detect(repo), []
     t = cfg.setdefault("target", {})
-    for k in ("test_cmd", "check_cmd", "build_cmd", "lint_cmd", "setup_cmd"):
+    for k in ("test_cmd", "check_cmd", "build_cmd", "lint_cmd", "setup_cmd", "serve_cmd", "serve_url", "e2e_cmd"):
         if str(t.get(k, "")).strip() == "auto":
             t[k] = found.get(k, "")
             said.append(f"{k} = {t[k] or '(none)'}")

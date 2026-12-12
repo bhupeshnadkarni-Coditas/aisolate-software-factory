@@ -88,3 +88,29 @@ def test_brief_knows_which_package_a_test_belongs_to(tmp_path):
     assert b.test_packages == ["apps/api", "apps/web"]
     vis, _ = b.acceptance_paths()
     assert b.package_of(vis) in ("apps/api", "apps/web") and b.package_of("README.md") == ""
+
+
+def test_serve_and_e2e_come_from_the_repo(tmp_path):
+    from factory import autodetect
+    repo = _ws(tmp_path)
+    (repo / "apps" / "web" / "vite.config.ts").write_text("export default { server: { port: 5180 } }\n")
+    (repo / "package.json").write_text(json.dumps({"name": "root", "scripts": {"dev": "concurrently api web",
+                                                                               "test:e2e": "playwright test"}}))
+    d = autodetect.detect(repo)
+    assert d["serve_cmd"] == "pnpm run dev" and d["serve_url"] == "http://localhost:5180"
+    assert d["e2e_cmd"] == "pnpm run test:e2e"
+    (repo / "package.json").write_text(json.dumps({"name": "root", "scripts": {}}))
+    (repo / "apps" / "web" / "package.json").write_text(json.dumps({"name": "@app/web", "scripts": {"dev": "vite"}}))
+    d = autodetect.detect(repo)
+    assert d["serve_cmd"] == "pnpm --filter @app/web dev" and d["e2e_cmd"] == ""
+
+
+def test_ui_check_without_a_way_to_start_the_app_is_skipped_not_a_blocker(tmp_path):
+    from types import SimpleNamespace
+    from factory import quality
+    ev = []
+    ctx = SimpleNamespace(cfg={"ui": {}, "target": {"serve_cmd": "", "serve_url": "", "e2e_cmd": ""}},
+                          req={"is_ui": True}, last=None, tasks=[],
+                          run=SimpleNamespace(event=lambda s, m: ev.append(m), set_task=lambda *a: None))
+    quality.st_ui_check(ctx)
+    assert "skipped" in ev[-1]

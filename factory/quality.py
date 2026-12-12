@@ -237,12 +237,24 @@ def st_ui_check(ctx: Ctx):
     ctx.run.set_task(len(ctx.tasks), len(ctx.tasks), "UI check")
     routes = list(dict.fromkeys((ui.get("routes") or []) + (ctx.req.get("ui_routes") or []) or ["/"]))
     e2e = ctx.cfg["target"].get("e2e_cmd")
+    t = ctx.cfg["target"]
+    if not (t.get("serve_cmd") and t.get("serve_url")) and not e2e:
+        ctx.run.event("ui_check", "no way to start the app (serve_cmd/serve_url) and no browser tests — UI check skipped")
+        return
 
     def check() -> tuple[list[str], list[str], list[dict]]:
         proc = _serve(ctx)
         if proc is None:
-            return [f"the app does not build/start (`{ctx.cfg['target'].get('serve_cmd')}`):\n"
-                    f"{getattr(ctx, 'serve_error', '') or 'no output — check serve_cmd / serve_url'}"], [], []
+            # not a code problem the coder can fix: a broken build is caught by the final check (build_cmd).
+            # Report it, never send the coder to "fix" it (rehearsal 12 Dec: an attempt wasted on this).
+            note = (f"UI check could not start the app (`{t.get('serve_cmd')}` → {t.get('serve_url')}): "
+                    f"{(getattr(ctx, 'serve_error', '') or 'no output')[-300:]}")
+            b = []
+            if e2e:
+                r = gitops.run(e2e, ctx.repo, timeout=900)
+                if not r.ok:
+                    b.append(f"end-to-end journeys fail (`{e2e}`):\n{tail(r.output, 25)}")
+            return b, [note], []
         try:
             shots = _shoot(ctx, routes, f"check-{int(time.time())}")
         finally:

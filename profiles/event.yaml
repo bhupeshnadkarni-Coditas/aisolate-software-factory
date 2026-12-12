@@ -10,8 +10,9 @@ target:
   check_cmd: auto               # type errors a change adds are rejected
   build_cmd: auto               # the final check builds, like their CI
   setup_cmd: auto               # install + database setup/seed, after the database is up
-  serve_cmd: ""
-  serve_url: ""
+  serve_cmd: auto                # the repo's dev script, for the UI check in a real browser
+  serve_url: auto                # http://localhost:<vite port>
+  e2e_cmd: auto                  # the repo's own browser tests (test:e2e / e2e script, or a Playwright config)
 
 services:
   up: auto                      # docker compose up -d --wait when the repo has a compose file
