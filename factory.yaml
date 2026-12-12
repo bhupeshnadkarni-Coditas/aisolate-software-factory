@@ -13,6 +13,10 @@ providers:
   - name: groq
     base_url: https://api.groq.com/openai/v1
     api_key_env: [GROQ_API_KEY, GROQ_API_KEY2, GROQ_API_KEY3]   # rotated on rate limits
+  - name: openrouter            # organisers' OpenRouter key (12 Dec 16:10): open-weight models only — DeepSeek V4.1 Flash
+    base_url: https://openrouter.ai/api/v1   # for coding, GLM 5.3 Flash for review, Qwen4 for status. Their
+    api_key_env: [OPENROUTER_API_KEY, openrouter]   # key, their quota; the slow local endpoint stays the last resort.
+    timeout_s: 240
   - name: google                # Google AI Studio — GEMMA 4 ONLY (open-weight). Never put a gemini-* model here.
     base_url: https://generativelanguage.googleapis.com/v1beta/openai/
     api_key_env: [GoogleAI, Google]   # whichever name is in .env
@@ -52,18 +56,21 @@ model_info:
 # Run `factory doctor --list-models` to see what each provider offers.
 models:                                   # names come from .env when set (e.g. NVIDIA_MODEL_DEFAULT=...), else these defaults
   default:                                # coder, analyst, planner
+    openrouter: "${OPENROUTER_MODEL_DEFAULT:-deepseek/deepseek-v4.1-flash}"
     aifwd: "${AIFWD_MODEL:-qwen3-coder-next}"
     nvidia: "${NVIDIA_MODEL_DEFAULT:-nvidia/nemotron-3-ultra-550b-a55b}"
     groq: "${GROQ_MODEL_DEFAULT:-qwen/qwen3.8-27b}"
     zai: "${ZAI_MODEL_DEFAULT:-glm-4.7-flash}"
     cloudflare: "${CLOUDFLARE_MODEL_DEFAULT:-@cf/zai-org/glm-4.7-flash}"
   review:                                 # tester, reviewer, arbiter — a DIFFERENT family from the coder on Groq
+    openrouter: "${OPENROUTER_MODEL_REVIEW:-z-ai/glm-5.3-flash}"
     aifwd: "${AIFWD_MODEL:-qwen3-coder-next}"   # last resort only: the organisers allow their model for any role
     nvidia: "${NVIDIA_MODEL_REVIEW:-nvidia/nemotron-3-ultra-550b-a55b}"
     groq: "${GROQ_MODEL_REVIEW:-openai/gpt-oss-120b}"
     zai: "${ZAI_MODEL_REVIEW:-glm-4.7-flash}"
     cloudflare: "${CLOUDFLARE_MODEL_REVIEW:-@cf/openai/gpt-oss-120b}"
   fast:                                   # status writer
+    openrouter: "${OPENROUTER_MODEL_FAST:-qwen/qwen4-35b-a3b}"
     aifwd: "${AIFWD_MODEL:-qwen3-coder-next}"
     nvidia: "${NVIDIA_MODEL_FAST:-nvidia/nemotron-3.5-super-vl-120b-a12b}"
     groq: "${GROQ_MODEL_FAST:-openai/gpt-oss-20b}"
