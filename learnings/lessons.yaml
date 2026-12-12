@@ -1,0 +1,557 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# LESSONS LEDGER — what the factory (and its builders) learned, and what we did about it.
+# Capture always; apply when we decide. status: proposed | applied | rejected | watch
+# Evidence points at a run folder or a measurement, so every lesson can be re-checked.
+# Automatic per-run facts go to learnings/runs.jsonl; `factory learn` suggests new lessons.
+# ─────────────────────────────────────────────────────────────────────────────
+- id: L01
+  date: 2026-12-10
+  area: models
+  lesson: Free shared queues can be far slower than the model itself (NVIDIA GLM 5.3 Flash took ~127 s to the first token).
+  evidence: tools/glm test — 150 s timeouts; streamed first token at 127 s
+  action: doctor measures time-to-first-token and flags slow queues; circuit breaker skips a provider for 5 min after a timeout.
+  status: applied
+
+- id: L02
+  date: 2026-12-10
+  area: models
+  lesson: Free Groq rejects requests over ~8k tokens (HTTP 413); retrying the same request never helps.
+  evidence: runs/20261210-100638 — 9 retries on 413
+  action: 413 treated as fatal for that provider → fall through immediately. Prefer workers that send small context.
+  status: applied
+
+- id: L03
+  date: 2026-12-10
+  area: models
+  lesson: Reasoning models spend output tokens thinking first; a small max_tokens gives an EMPTY answer.
+  evidence: Nemotron VL returned "" at max_tokens=200, correct answer at 3000 (252 used)
+  action: vision call gets max_tokens 4000. Rule — never cap reasoning models below ~2k.
+  status: applied
+
+- id: L04
+  date: 2026-12-10
+  area: tokens
+  lesson: The coder spends ~99% of tokens. mini-swe-agent resends its whole history every step (30-80 steps).
+  evidence: Sunset run — coder 1,042,215 vs analyst 1,560 / planner 1,897 / tester 4,299. TinyDB — aider 24.5k vs miniswe 610k-1.1M
+  action: chain [aider, wholefile, miniswe]; miniswe step cap; token budgets per run/feature.
+  status: applied
+
+- id: L05
+  date: 2026-12-10
+  area: quality
+  lesson: >-
+    "Tests pass" is not enough — Aider passed all tests but added none; mini-swe-agent vendored pytest (523 files) into the repo.
+  evidence: bake-off TinyDB round 1
+  action: gates — require new tests, max files changed, no new top-level folders; coder rule "never install packages into the repo".
+  status: applied
+
+- id: L06
+  date: 2026-12-10
+  area: quality
+  lesson: Held-out tests catch code fitted to the visible tests (rounding disagreement on the toy cart).
+  evidence: runs/20261210-103144 — task green 23/23, held-out failed, fix-up → 35/35
+  action: keep the independent Tester with sealed held-out tests.
+  status: applied
+
+- id: L07
+  date: 2026-12-10
+  area: ui
+  lesson: Design-system issues are not the coder's fault — axe flags colour contrast on Sunset's own badges.
+  evidence: playground/sunset-app-src home page — color-contrast (serious) on Badge
+  action: ui.axe_known lists violations that exist before the change; only NEW ones block.
+  status: applied
+
+- id: L08
+  date: 2026-12-10
+  area: parsing
+  lesson: Models drift from exact output formats (missing " ===", code fences) — strict parsers crash the factory.
+  evidence: bake-off TinyDB — wholefile crashed on a garbled path
+  action: tolerant FILE parser; OSError per file skipped, never fatal.
+  status: applied
+
+- id: L09
+  date: 2026-12-10
+  area: environment
+  lesson: Test runs leave caches (__pycache__, .pytest_cache) that look like "uncommitted changes"; colour codes break result parsing.
+  evidence: run 20261210-103132 refused to start; vitest counted "Test Files" + "Tests" twice
+  action: caches added to .git/info/exclude at baseline; all commands run with CI=1 NO_COLOR=1; count only the "Tests" line.
+  status: applied
+
+- id: L10
+  date: 2026-12-10
+  area: windows
+  lesson: Windows-specific traps — Git Bash rewrites "/" arguments to paths, npx needs a shell, Windows locks a folder a shell sits in.
+  evidence: UI harness route became "C:/Program Files/Git/"; toy-repo reset failed with WinError 32
+  action: call tools from Python with argument lists; npx via shell string; reset folders by emptying, not deleting.
+  status: applied
+
+- id: L11
+  date: 2026-12-10
+  area: tasks
+  lesson: A planner task that is only "add tests" fights the ratchet — new failing tests look like a regression.
+  evidence: Sunset run — task 4 "Add unit and e2e tests" rejected twice ("more tests fail than before")
+  action: planner rule — tests belong inside each feature task, never a separate task (Tester already writes acceptance tests).
+  status: applied
+
+- id: L12
+  date: 2026-12-10
+  area: tokens
+  lesson: Fix-ups jumped straight to the most expensive coder; mini-swe-agent spent 43k tokens exploring and made no edit.
+  evidence: runs/toy-chain.log — aider shipped the task for ~5k coder tokens; fix-up 1 (miniswe) 43k tokens, LimitsExceeded, no edits
+  action: fix-up attempts walk the chain cheapest-first like tasks do.
+  status: applied
+
+- id: L13
+  date: 2026-12-10
+  area: quality
+  lesson: The Tester can be wrong too — 2 held-out tests failed while the judge's hidden tests passed 6/6, so a working feature was reported "partial".
+  evidence: runs/toy-chain.log (cheapest-first run) — factory partial; playground/hidden_tests 6 passed
+  action: when only held-out tests fail, an ARBITER (one small model call) checks each failing test against the original request; tests that contradict or go beyond the request are dropped and logged, the rest go back to the coder.
+  status: proposed
+
+- id: L14
+  date: 2026-12-10
+  area: time
+  lesson: Browser-testing half-built code wastes minutes — the UI check ran while tests were red, the build failed, then a vague "UI fix" round followed.
+  evidence: runs/greenfield.log — F1 committed RED (5/8), ui_check "could not start the app" after a 3-minute wait
+  action: UI check runs only on a green suite; otherwise it is deferred and runs inside the final check once green.
+  status: applied
+
+- id: L15
+  date: 2026-12-10
+  area: feedback
+  lesson: >-
+    "Could not start the app" gives the coder nothing to fix; the real cause (build/TypeScript errors) was hidden.
+  evidence: runs/greenfield.log — serve output discarded
+  action: serve output captured to runs/<id>/serve.log; on failure its tail is the problem text; stop waiting as soon as the process exits.
+  status: applied
+
+- id: L16
+  date: 2026-12-10
+  area: quality
+  lesson: Count-based ratchets hide regressions — 9 new passing tests masked 1 broken ORIGINAL test ("shows the page title"), and the commit went through.
+  evidence: PR #1 factory-practice — coder put the Badge inside PageHeader title; h1 name became "Team directory 4 people"
+  action: ratchet tracks test identities — any test failing now that did not fail at baseline (and is not a new test) blocks the commit.
+  status: applied
+
+- id: L17
+  date: 2026-12-10
+  area: standards
+  lesson: The coder used Sunset wrongly (Badge inside title) because it only saw the one-line rules, not the component's API (PageHeader has a `badge` prop).
+  evidence: PR #1 factory-practice — src/pages/Home.tsx
+  action: give the coder agents/components/<name>.md for Sunset components imported by the files it is changing (~2-3k tokens each; cap 2 docs).
+  status: applied
+
+- id: L18
+  date: 2026-12-10
+  area: quality
+  lesson: Evidence on L13 cuts both ways — here the Tester's acceptance test was RIGHT (caught the broken title). An arbiter must only drop tests that clearly contradict the request.
+  evidence: PR #1 — AC1 failed for the same reason as the original title test
+  action: if built, the arbiter keeps any test that a baseline test agrees with; drops only on explicit contradiction, and logs every drop.
+  status: watch
+
+- id: L19
+  date: 2026-12-10
+  area: setup
+  lesson: src/ layout Python repos need the package installed with its test extras; the naive pytest command fails collection.
+  evidence: playground/rehearsal-src (humanize) — 13 collection errors → 762 passed with --with-editable ".[tests]"
+  action: detect_test_cmd installs the project editable with tests/testing/dev extras when pyproject declares them.
+  status: applied
+
+- id: L20
+  date: 2026-12-10
+  area: quality
+  lesson: The Tester over-specified — a held-out test asserted Sunset internals ([data-testid='badge'], .badge) that the request never asked for; the only failing check on an otherwise green feature.
+  evidence: PR #2 factory-practice — runs/<13:31 run>/heldout; UI check 0 blockers, review 0 blockers, 1 held-out failure
+  action: tester rule — test what a user sees (text, roles, labels, behaviour); never CSS classes, test-ids or library DOM; never invent requirements. Arbiter (L13) stays on watch.
+  status: applied
+
+- id: L21
+  date: 2026-12-10
+  area: quality
+  lesson: The identity ratchet (L16) flagged a NEW test added to an EXISTING file as "previously passing".
+  evidence: delivery re-run — "shows badge with 1 person" rejected as a regression in task 2
+  action: a failing test is a regression only if its name appears in the baseline version of its file (git show <base>:file).
+  status: applied
+
+- id: L22
+  date: 2026-12-10
+  area: greenfield
+  lesson: In a fresh scaffold, the template's placeholder test ("Home page shows heading Home") was treated as sacred, so every coder attempt that turned Home into the Expenses page was rejected.
+  evidence: greenfield re-run 2 — F1, 5 of 5 attempts rolled back on "src/pages/Home.test.tsx > renders the home page"; 0/3 features shipped
+  action: template.yaml lists gates.replaceable_tests; the ratchet ignores them and the coder is told it may update them. Real (brownfield) tests stay protected.
+  status: applied
+
+- id: L23
+  date: 2026-12-10
+  area: process
+  lesson: A partial run left its failing acceptance tests committed, so the next features started RED and could never be proven ("no new passing tests").
+  evidence: greenfield re-run 2 — F2/F3 baseline RED (2 passed, 7 failed) from F1's tests; tester then refused to overwrite the file
+  action: on a partial outcome the unmet visible tests are moved to runs/<id>/parked with a normal commit (no reset, pushed branches stay fast-forward); the suite is green again for the next feature.
+  status: applied
+
+- id: L24
+  date: 2026-12-10
+  area: gates
+  lesson: The Tester's test file imported a module that did not exist yet, so it failed to LOAD — the suite was red with "0 failed". When the coder created the module, the file loaded and 6 tests ran (some pending later tasks), which the count ratchet called "more tests fail than before" and rolled back.
+  evidence: greenfield re-run 3 — F1 task 1 (6 > 0), task 2 (2 > 0), fix-ups (1 > 0) all rejected; final "not green (0 failing)"
+  action: a test file that fails to load counts as a failure; "more failures" only blocks when no more tests pass (old tests stay protected by identity, L16/L21).
+  status: applied
+
+- id: L25
+  date: 2026-12-10
+  area: greenfield
+  lesson: Every feature's Tester wrote to the same file (factory-acceptance.test.tsx). F3 collided with F2's committed tests — no usable tests, or the coder trampled F2's tests and was rolled back.
+  evidence: greenfield re-run 3 — F3 "tester reply had no …factory-acceptance.test.tsx", F3/F4 rollbacks on "factory-acceptance.test.tsx > … AC1" (F2's test); 0/4 shipped, F3 207k tokens
+  action: acceptance files carry a per-feature/per-run tag (factory-acceptance-f3.test.tsx, FactoryAcceptanceF3Tests.cs, factory_acceptance_f3_test.go) placed where each runner still discovers them.
+  status: applied
+
+- id: L26
+  date: 2026-12-10
+  area: workers
+  lesson: When the Tester produced no tests, the empty test path was handed to Aider as a file — it saw the repo DIRECTORY and refused ("is a directory"), wasting the cheapest attempt.
+  evidence: greenfield re-run 3 — F3/F4 task attempt 1 "is a directory, not provided alone" (5 times)
+  action: only existing FILES are passed to workers.
+  status: applied
+
+- id: L27
+  date: 2026-12-10
+  area: tester
+  lesson: The C# implementation was correct, but the Tester's tests asserted global state ("list is empty after delete", exact order of all items) while every test shares one in-memory app — they fail whenever other tests have run.
+  evidence: C# practice run 20261210-165623 — AC4/AC8 failing with a correct Program.cs; 6/9 proven; third wrong-test incident after L13, L20
+  action: tester rule — assert only about the data the test itself created; never emptiness, exact counts or global order. Arbiter (L13) moves up the list.
+  status: applied
+
+- id: L28
+  date: 2026-12-10
+  area: tester
+  lesson: The per-run tag added in L25 (test_factory_acceptance_r171624.py) made the Tester write the plain name; its tests were discarded, the coder wrote untagged tests, and the Verifier showed 0/8 proven on a green run.
+  evidence: toy stop-timing run (runs/toy-stop.log) — "tester reply had no tests/test_factory_acceptance_r171624.py"
+  action: tag only when the plain name already exists in the repo; accept the Tester's files even if renamed (classify by "held"); coder-written tests also start with the criterion id.
+  status: applied
+
+- id: L29
+  date: 2026-12-10
+  area: greenfield
+  lesson: One dropped connection (npm ECONNRESET) during the template's npm install ended a whole greenfield run before any feature started.
+  evidence: runs/launch-20261210-172458.log — "template setup failed … network read ECONNRESET"
+  action: template setup retries 3 times with back-off. Saturday is on venue Wi-Fi.
+  status: applied
+
+- id: L30
+  date: 2026-12-10
+  area: greenfield
+  lesson: The UI check's `npm run build` wrote tsconfig.tsbuildinfo (an untracked build cache); the next feature refused to start on a "dirty" repo — F1 shipped, F2–F4 errored in 0 seconds.
+  evidence: >-
+    greenfield re-run 4 (launched from the dashboard) — "target repo has uncommitted changes"; git status: ?? tsconfig.tsbuildinfo
+  action: build caches (*.tsbuildinfo, .vite/, .eslintcache) are on the local ignore list; the react-sunset template ignores them too.
+  status: applied
+
+- id: L31
+  date: 2026-12-10
+  area: tester
+  lesson: The Tester's reply hit the 8,000-token cap (a "thinking" model spends tokens before answering) so neither test file was complete — no independent tests on F1.
+  evidence: runs/20261210-174132/llm_calls.jsonl — tester on groq qwen3.8-27b, completion_tokens 8000 = cap
+  action: budgets.tester_max_tokens (default 16000); the error says when a reply was cut off.
+  status: applied
+
+- id: L32
+  date: 2026-12-10
+  area: workers
+  lesson: Aider runs with --yes-always, so it answered "Open URL for more info?" with yes and opened browser tabs (token-limits page, Groq rate-limit page). The token-limit case came from Aider not knowing the model's context window ("~5,397 of 0 — possibly exhausted context window"), which also threw away coder attempts.
+  evidence: user report (several aider.chat token-limits tabs); greenfield logs "of 0 -- possibly exhausted context window"
+  action: workers get a no-op BROWSER; Aider gets --model-metadata-file with each model's real context (model_info in factory.yaml, default 131k).
+  status: applied
+
+- id: L33
+  date: 2026-12-10
+  area: models
+  lesson: Groq's qwen3.8 behaves like a tool-using agent — it answered the Tester (and the whole-file coder) with "I'll start by exploring the codebase" + <tool_call> Read … blocks that nothing executes. That was the real cause of "no usable tests" on F2–F4 (144–175 token replies), not the token cap.
+  evidence: reproduced on runs/20261210-182808 requirements; reply = 563 chars of tool calls, no files
+  action: >-
+    Tester and whole-file prompts say "you have NO tools"; if no files come back, one re-ask. Verified: one call, both files, tests named AC1…AC6.
+  status: applied
+
+- id: L34
+  date: 2026-12-10
+  area: gates
+  lesson: Without Tester tests, the coder's own failing tests were committed (allowed while more tests pass, L24) and a partial feature left the suite RED; every later feature then failed the "suite must be green" final check (1 → 5 → 8 failing).
+  evidence: greenfield re-run 4b — F2/F3/F4 partial; restoring old test files would resurrect assertions a later feature legitimately replaced
+  action: final check = no NEW failures (tests already failing at the start, by name, don't count) + held-out pass + new passing tests; partial runs still park NEW failing test files.
+  status: applied
+
+- id: L35
+  date: 2026-12-10
+  area: tester
+  lesson: In Python, one test file that imports a not-yet-written module stops pytest collecting ANY test ("0 passed"), so the factory judged the Tester's tests as "broke the existing suite" and threw them away.
+  evidence: live new-repo test (python-lib) — "tests broke the existing suite (RED (0 passed, 2 failed))"
+  action: pytest commands (detection + python-lib template) use --continue-on-collection-errors; other tests still run, the broken file counts as an error.
+  status: applied
+
+- id: L36
+  date: 2026-12-10
+  area: arbiter
+  lesson: First arbiter replay on the C# run repaired the AC8 test correctly but called AC4 "code wrong" — it was given only "[FAIL]" (the last mention of the test, not the one with Expected/Actual) and reasoned "the test created its own three items" while it asserted Length == 3 on a shared list.
+  evidence: runs/20261210-205605/arbiter.json
+  action: failure message = the most informative mention (Expected/Actual/assert); prompt spells out whole-collection checks as shared-data errors; visible tests judged first; cap 6.
+  status: applied
+
+- id: L37
+  date: 2026-12-10
+  area: delivery
+  lesson: The factory asked GitHub for the PR's CI checks 2 seconds after opening it — before GitHub had registered them — concluded "no CI configured" and merged. CI happened to pass, but red code could have been merged.
+  evidence: aisolate-factory-test PR #1 — "no CI configured on this repo" while the template ships .github/workflows/ci.yml
+  action: when the repo has workflow files, wait up to 2 min for checks to appear; if none appear, leave the PR open (never merge unchecked).
+  status: applied
+
+- id: L38
+  date: 2026-12-10
+  area: arbiter
+  lesson: Arbiter validated — C# replay (code right, tests wrong) 6/6 judged test_wrong, visible suite RED 8/2 → GREEN 10/0 (3 calls, 15k tokens); negative control (DELETE broken) judged code_wrong and stayed RED. Known limit — the Tester's repair can fail on Groq (16k-token runaway reply, or a repair that drops a criterion); the guard rejects it and the original tests stay.
+  evidence: arbiter replays runs/20261210-2056xx and runs/20261210-210327
+  action: keep; watch repair failures; consider a smaller repair token cap if runaways repeat.
+  status: on watch
+
+- id: L39
+  date: 2026-12-10
+  area: tokens
+  lesson: mini-swe-agent cost 3.49M coder tokens across 15 attempts today for 1 success (aider ~20k per success, wholefile ~27k). In greenfield 5b F1 it burnt 128k on OpenRouter while Groq was rate-limited. Separately, a restart left the earlier attempt's unmet acceptance tests in the repo, so the repeated feature had two conflicting specs.
+  evidence: all runs/2026*/state.json attempts + llm_calls.jsonl; runs/20261210-204544
+  action: default chain [aider, wholefile, aider] (miniswe opt-in); at baseline, failing tests in factory acceptance files are parked before work starts.
+  status: applied
+
+- id: L40
+  date: 2026-12-10
+  area: cost
+  lesson: The OpenRouter key was a PAID account. As the last-resort provider it was reached whenever Groq (429s) and NVIDIA (cooldown) were both unavailable, and mini-swe-agent burnt ~128k tokens on paid qwen3-coder in one feature; the account was over-used and the key deleted.
+  evidence: runs/20261210-204544 llm_calls (miniswe on qwen/qwen3-coder); user report
+  action: OpenRouter removed from the provider chain (commented out; only ever re-add with ":free" model ids); mini-swe out of the default chain (L39). Free-only providers in the chain.
+  status: applied
+
+- id: L41
+  date: 2026-12-10
+  area: verifier
+  lesson: The Verifier reported "8 of 8 criteria proven" on a feature whose acceptance test FILE never loaded (vitest "FAIL path" with no test name) — it only looked for failing test names, so a file that never ran looked like a pass. Greenfield 6 also died on F3 with "all providers failed" (NVIDIA and Groq both benched by the provider-wide breaker; paid OpenRouter 429).
+  evidence: greenfield re-run 6 — F1 runs/20261210-210915; F3 error
+  action: files that fail to load/collect make their criteria "failing — did not load". Provider-wide breaker → per-model breaker proposed; free backups (Z.ai, Cloudflare) configured, awaiting keys.
+  status: applied (verifier); proposed (breaker)
+
+- id: L42
+  date: 2026-12-10
+  area: models
+  lesson: Free-tier limits are per key AND per model, and the old gateway learned them only by being refused (429/413) — and benched a whole provider when one model was slow (greenfield 6 F3 "all providers failed"). Thinking models also burnt 120–180 output tokens to say "OK".
+  evidence: greenfield 6; Thu probes (GLM 140→2 tokens with thinking off; gpt-oss 67→21 with reasoning_effort low); Cloudflare qwen3-30b-a3b retired (410)
+  action: quota tracker per provider+key+model (runs/.quota.json) — skip before a doomed call, rotate keys, rest a key exactly as long as a 429 says; per-model breaker; model_params (thinking off / low effort); 5 free providers (NVIDIA, Groq×3, Google Gemma, Z.ai, Cloudflare), model names in .env; dashboard shows free-tier usage.
+  status: applied
+
+- id: L43
+  date: 2026-12-10
+  area: tester / gates / tokens
+  lesson: Coder tokens are mostly wasted attempts (only ~41% of Aider+wholefile tokens ended in a commit). In run 210915 the Tester imported "acme/sunset" (real package "@acme/sunset-ui"), so its protected acceptance file could never load and all 5 coder attempts (~44k tokens) were doomed before they started. The ratchet also told the coder "something that worked is now broken" when only the template placeholder test failed, which sent it back toward the old Home page instead of the acceptance tests.
+  evidence: runs/20261210-210915 (vitest "Failed to resolve import acme/sunset" reproduced at 18ae782); Story 33 token/outcome join over 23 runs
+  action: zero-token pre-flight on the Tester's files (factory/preflight.py, JS/TS) → one Tester import repair (~4k tokens, live-tested on 18ae782 → file loads, 7/8 RED for the right reason) or drop the file; ratchet counts ignore replaced template placeholder tests and say "no other test newly passes" instead; per-attempt tokens + prompt make-up in state.json; Aider tokens counted on timeout.
+  status: applied
+
+- id: L44
+  date: 2026-12-10
+  area: skills
+  lesson: The organisers' "Potato login" skill is Acme's OAuth 2.0 (Auth Code + PKCE, Google SSO) + HR APIs (employees, attendance, leaves), documented at potato.acme.org/llms.txt, with no npm package. Free models would likely hand-roll login or put the client secret in the browser.
+  evidence: potato.acme.org/llms.txt (Dec 2026); npm.therixai.com has no @acme/potato
+  action: standards/potato.yaml — on only when the request mentions sign-in/HR data (0 tokens otherwise; ~2.3k for sign-in, ~0.8k for HR); tested reference code (PKCE client + server token step, 9/9 tests); Tester gets API shapes + stubbing rules; reviewer checklist (secret server-side, state check, rotation, logout).
+  status: applied
+
+- id: L45
+  date: 2026-12-10
+  area: skills
+  lesson: Sunset ships whole-screen templates (agents/templates/auth-split.md = the official sign-in page) next to component guides, but the factory only looked up component guides — the coder would never see AuthSplit, though the Potato rules require it.
+  evidence: standards.py _find_doc searched components/{name}.md only
+  action: template lookup as fallback; Sunset pack topics send auth-split.md for sign-in requests (~1.5k tokens, 0 otherwise).
+  status: applied
+
+- id: L46
+  date: 2026-12-10
+  area: tokens / sunset / providers
+  lesson: >-
+    Three zero-token wastes. (1) Library mistakes: a fix-up in run 212211 committed code importing six Sunset components that do not exist (TextField, List, ListItem…); vitest does not type-check, so the gates passed it (tsc confirms TS2305). (2) Sunset guides were cut at 6,000 raw characters, which sends long example sections and can drop the props tables (TableCell `align="numeric"`). (3) Aider on Groq qwen (8k tokens/minute free) nearly always failed after ~75 s with 413/429 and 0 tokens: a Sunset task prompt is bigger than the per-minute limit, but external workers were checked against a flat 8,000-token estimate. Groq qwen: 22 of 32 coder attempts produced no edits.
+  evidence: playground/expense-app6 277c5e5 (tsc TS2305 ×6); 108 guides measured offline; runs 181657…224404 llm_calls (groq aider calls 0, ~70–80 s)
+  action: >-
+    switches under `efficiency:` (off = old behaviour, for the bakeoff and the day) — import_checks (package exports from dist/index.d.ts; near-miss path fixed in code; Tester repair only as fallback; coder files checked before tests: "Tabel → did you mean Table?"; swept 61 real files: 0 false alarms, 1 real defect), guide_diet (API + first example + every props table: 33% fewer characters over 108 guides, full API kept), endpoint_room (Aider/mini-swe ask for room for ~2 calls; Groq is skipped up front instead of after 75 s). Every rejected attempt's diff + reason + test tail saved under runs/<id>/rejected/.
+  status: applied (bakeoff pending)
+
+- id: L47
+  date: 2026-12-10
+  area: process
+  lesson: Two sessions edited factory/pipeline.py at once. A Story 33 edit replaced a whole block of the file and silently deleted the other session's new helper (_tester_extra, Potato pack), so every run on main stopped at the Tester with NameError (commit 5abbfe6). The unit tests passed because none of them runs the Tester station; the bakeoff's first run found it.
+  evidence: C:/sfb bakeoff arm A run 1 "name '_tester_extra' is not defined"; git show 5abbfe6 (the removed def)
+  action: helper restored; tests/test_no_undefined_names.py (pyflakes over factory/ and tools/) fails on any undefined name, and catches 5abbfe6. Edit by small anchored replacements, never by re-writing a block between two markers, while another session is active; re-read the file just before editing.
+  status: applied
+
+- id: L48
+  date: 2026-12-10
+  area: gates
+  lesson: Greenfield projects passed their tests but did not compile — expense-app6 showed a BLANK page (invented Sunset components List/TextField…), app4/app5 used values and props that don't exist (variant "error", asChild). Vitest compiles file by file without type-checking, so the factory called broken code "last green". The repo that went through GitHub CI (npm run build) had 0 errors.
+  evidence: tsc --noEmit — expense-app4 1, app5 5, app6 19 errors; sunset-app-src 0. Import check (other session, L46) catches the invented names but not wrong props/values.
+  action: >-
+    type check gate (factory/typecheck.py): baseline errors recorded and never blamed; NEW errors outside protected files reject the attempt before tests, exact lines fed back; react-sunset template sets check_cmd; tests/test_typecheck_gate.py.
+  status: applied
+
+- id: L49
+  date: 2026-12-11
+  area: skills
+  lesson: >-
+    First real Potato+Sunset proof run — both packs reached the coder (AuthSplit guide, Potato rules, auth flow, tested reference code) and the Tester (stubbing rules), and the type gate caught real errors. But (1) the scope gate rejected the server/ folder the Potato pack requires, (2) the react-sunset template lacked vite-env.d.ts so any import.meta.env failed to compile, (3) the whole run ended "error: all providers failed" when every provider was only briefly resting (NVIDIA timeout, Groq prompt > 8k TPM, Z.ai 429 60 s, Cloudflare benched).
+  evidence: runs/20261210-235159 (prompts/, rejected/), runs/skills-check.log
+  action: >-
+    packs can allow new top folders (potato: server/); template adds src/vite-env.d.ts; gateway waits up to budgets.llm_wait_s (180 s) when all providers are only resting; a task with no model available is a failed attempt, not a dead run; Potato rule names the zero-dependency server/potato-server.mjs (no Express).
+  status: applied
+
+- id: L50
+  date: 2026-12-11
+  area: skills
+  lesson: >-
+    Second Potato+Sunset proof run (all fixes in) — the packs WORK end to end: AuthSplit sign-in page, PKCE S256 + state, token exchange via the app's own /api/auth/token, no client secret in browser code, 0 type errors, 0 lint errors; the reviewer applied the Potato checklist (flagged hard-coded client_id/base URL). Partial 2/3: the free model's session task did not compile (require/useAuth) and the type gate rightly blocked it. Gaps: the planner (the one role without the pack) never planned the server/ token step; eslint "File ignored" notices showed up as review findings.
+  evidence: runs/20261211-001323 (review.md, rejected/), playground/skills-check
+  action: planner gets the non-Sunset packs' one-line rules (~400 tokens, only when a pack is on); "File ignored" lint notices dropped.
+  status: applied
+
+- id: L51
+  date: 2026-12-11
+  area: efficiency
+  lesson: >-
+    The four Story 33 levers cut wasted attempts but not coder tokens (−5% per run at n=3, noise). Three different
+    wastes remain. (1) The Tester asks for more than the request: 5 of 6 runs ended 'partial', yet a strict re-score
+    found 4 of those builds met the request exactly. (2) The coder invents component names (`Heading`), and each
+    rejected attempt costs 14–18k. (3) On a one-file feature an Aider fix-up costs 14–18k while wholefile attempts
+    are kept at ~6–8k.
+  evidence: docs/bakeoffs/story33-quick-20261211.md (runs 20261211-080521 … 084817, strict re-score)
+  action: >-
+    efficiency.literal_tests (prompts/tester_literal.md), efficiency.export_list (component families from the
+    package's own .d.ts, ~450 tokens per coder call), efficiency.small_task_first (small_task.chain wholefile first
+    when every task is small; --worker overrides). All on; not yet bakeoffed.
+  status: applied
+
+- id: L52
+  date: 2026-12-11
+  area: learning
+  lesson: >-
+    The factory records learnings (a per-run retro in runs.jsonl at zero tokens, plus this ledger), but nothing used
+    them during a run. A gate's exact finding reached only the next attempt of the same task, so later tasks,
+    fix-ups and review rounds could repeat it. LLM reflection would cost tokens and is not testable by Saturday.
+  evidence: factory/learn.py; pipeline feedback reset per task; Fable review 2026-12-11
+  action: >-
+    Dashboard Learnings panel (read-only, zero tokens). efficiency.run_memory carries specific gate findings into
+    every later attempt of the run, counted as "learning tokens (est.)"; OFF until a smoke run and the judges'
+    view on counting it separately. No cross-run rules applied at runtime, no LLM reflection.
+  status: proposed
+
+- id: L53
+  date: 2026-12-11
+  area: efficiency
+  lesson: >-
+    Most type-error rejections are mechanical library slips: a prop the component does not take (style on Text),
+    compound components Sunset does not have (Table.Header / Table.Row / Table.HeaderCell), names that do not
+    exist (Heading, Typography). Each one threw away an 8–18k-token attempt. Plain code can repair them from
+    tsc's exact line and column, and every gate still judges the result.
+  evidence: >-
+    Smoke run 20261211-094538 (all switches on: AC1 now literal, wholefile-first, but partial at 44k coder tokens).
+    Zero-token replay of its 2 rejected attempts: 1 → 0 and 5 → 0 new type errors, and the visible tests went to
+    7/9 and 8/9, above what the factory kept. The replay used the type checker and visible tests only, not every
+    gate. The real saving is the retry avoided: ~10k (the 9.8k Aider retry after attempt 1). Fix-up 2 was the last
+    attempt, so rescuing it gives a better build and saves no tokens. The final build scored 10/10 on the strict
+    hidden tests. The factory's 2 failing held-out tests both used getAllByRole("cell", {name: /amount/i}), which
+    requires an "amount" accessible name the request never asked for. The arbiter's "no table rendered" verdict
+    was wrong for the final build.
+  action: >-
+    factory/typefix.py, efficiency.type_autofix off | shadow | on (OFF). Aliases live in standards/sunset-ui.yaml
+    autofix:. Shadow records "would have kept, ~N tokens saved" on the dashboard Learnings panel, per run and
+    over the run history. Turn on when shadow evidence says so.
+  status: proposed
+
+- id: L54
+  date: 2026-12-11
+  area: requirements
+  lesson: >-
+    The factory did not lack questions; it hid its guesses. The Analyst bakes a guess into the criteria, the Tester
+    writes tests for the guess, and the Verifier "proves" it, so a wrong assumption can never fail a factory test,
+    only a hidden one. Clarity needs three paths: facts about the code are checked by code (free, never asked);
+    choices that change a test are asked with a recommendation (one card, one timer, default = recommendation);
+    everything else is shown where people look (dashboard, PR) and can be changed.
+  evidence: >-
+    30 runs: 102 assumptions written, 2 questions asked, 0 assumptions visible outside requirements.v1.json. Prompt
+    said questions are "usually []". All 6 bakeoff runs narrowed "page title" to document.title (L51). With the new
+    prompt (3 saved requests, 0 fallbacks): the discount request asks live vs fixed (the one earlier question that
+    changed the build), the expenses page asks about the page title or date format, and the code check caught an invented
+    Sunset `Container` and invented Python framework files at 0 tokens. Cost: about 1k tokens more per feature,
+    plus about 2.5k for the one re-run when something changes. A free model still asked one "which component"
+    question until the prompt forbade questions about how to build.
+  action: >-
+    factory/clarify.py, prompts/analyst.md + backlog.md, control.ask_batch, pipeline._clarify, greenfield.review_backlog,
+    dashboard Requirements tab + decision card, PR "Assumptions & decisions". Switches under questions: in factory.yaml
+    and on the Settings tab. Worst-case idle: one backlog card + one feature card (2 min each).
+  status: applied
+
+- id: L55
+  date: 2026-12-11
+  area: quality
+  lesson: >-
+    The factory's own judges were wrong more often than its coder. Over 7 expense runs the final verdict matched
+    hidden-test truth in 2. Four correct builds were marked partial, and one build that showed the total BELOW the
+    table was shipped (A2: Sunset's Table draws a caption at the bottom). 24 of 121 Tester tests (19%) fail a
+    correct build: a heading role for the total, cells named "amount", data-testid, scope="col", CSS overflow, row
+    counts that include the header row. 14 tests pass on the empty project. The Arbiter was right on 21 of 28
+    verdicts, and all 7 misses called an over-asking test "code wrong", which sent the coder to chase it.
+  evidence: docs/bakeoffs/scorecard-expense-20261211.md (tools/scorecard, zero tokens)
+  action: >-
+    Scorecard tool to measure after every change. Next, zero-token: a strictness lint on Tester files (these
+    exact patterns); loosen-and-retry before the Arbiter; fact-check the Arbiter's claims against the rendered DOM.
+  status: proposed
+
+- id: L56
+  date: 2026-12-11
+  area: quality
+  lesson: >-
+    A pattern in a test's source does not prove the test fails a correct build. As a Tester-time filter the
+    strictness lint caught 16 of 24 over-asking tests but also flagged 23 valid ones: jsdom layout checks pass
+    trivially, and a cell's accessible name is its text. Loosen-and-retry fixed 3 of 24, and a regex check of
+    the Arbiter's reason fixed 0 of 7. The useful signal is at the Arbiter: test_wrong verdicts were right 16
+    of 16, code_wrong only 5 of 12, and every miss was a test the lint flags. The Arbiter also wrongly said
+    "only a header is rendered" because its failure excerpt (~600 chars of colour codes) ended before the table.
+  evidence: docs/bakeoffs/judges-expense-20261211.md; zero-token replay of run 20261211-094538's arbiter step
+  action: >-
+    efficiency.judge_checks (OFF until a live run). The Arbiter gets the page's role inventory with colour codes
+    stripped. A code_wrong verdict on a lint-flagged test becomes test_wrong and goes to the existing repair.
+    Tester-time lint is report only. Scorecard Arbiter 21/28 → 26/28, 0 made wrong (in-sample: the rules come
+    from these runs).
+  status: proposed
+
+- id: L57
+  date: 2026-12-11
+  area: quality
+  lesson: >-
+    How a test fails does not say whether it is a stretch test. Across the expense scorecard, "couldn't find the
+    element" made up 16 of 26 over-asking tests and 15 of 28 valid tests that caught a real defect. A missing
+    element (B1 had no column headers) fails the same way as a test that guessed the page's structure wrong. With
+    judge_checks on (J1), the Arbiter also excused 4 valid tests. So nothing decides "stretch" automatically:
+    show a person the evidence instead.
+  evidence: docs/bakeoffs/scorecard-expense-20261211.md ("Why tests fail"); run 20261211-211340 (J1)
+  action: >-
+    Display only: state["failing_why"] and the dashboard card "Why tests are still failing" show the failure kind,
+    an excerpt, the page's role inventory, the Arbiter's verdict, and the 2 reliable lint flags (5/0). The outcome is
+    unchanged. judge_checks stays OFF.
+  status: applied
+
+- id: L58
+  date: 2026-12-12
+  area: pipeline
+  lesson: >-
+    New agents can be declared in factory.yaml (extra_stations) and placed in pipeline:, with no code. Live
+    (GST on the toy cart): the researcher and security reviewer wrote useful notes (GST base after discount,
+    round-half-up, Decimal for money). But advice shapes the build: the Analyst turned "round half up" into its
+    own criterion (stricter than the request), and the coder moved the cart to Decimal. With a 700-token limit,
+    thinking models returned a cut-off note (researcher) or nothing (prioritizer on the fast model).
+  evidence: run 20261212-093619 (partial 6/7, 38.3k tokens; the miss was a held-out test using an unrequested numeric discount, not the notes)
+  action: >-
+    Extra agents are OFF unless listed in pipeline:. Every note carries a guard ("advice, not requirements").
+    Later agents see it under that heading. max_tokens is 2000, with one retry at twice the room on an empty
+    reply. When one is on, check the criteria on the Requirements tab for anything the note added.
+  status: applied

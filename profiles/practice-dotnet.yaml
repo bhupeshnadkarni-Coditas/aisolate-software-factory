@@ -1,0 +1,13 @@
+# C# practice profile — layered over factory.yaml. Repo: ASP.NET Core 8 minimal API (template dotnet-webapi).
+target:
+  repo: playground/dotnet-app
+  stack: dotnet
+  test_cmd: ""                   # from stacks/dotnet.yaml (TRX report)
+  lint_cmd: dotnet format --verify-no-changes
+  serve_cmd: ""
+  e2e_cmd: ""
+standards: [standards/potato.yaml]   # Sunset UI is frontend-only; Potato (sign-in / HR APIs) is HTTP, any stack
+ui:
+  always: false
+delivery:
+  mode: none

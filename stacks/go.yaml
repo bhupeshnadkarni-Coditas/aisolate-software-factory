@@ -1,0 +1,11 @@
+# Go — `go test -v` text output is parsed (--- PASS / --- FAIL); add go-junit-report later for full ids.
+name: go
+detect: ["go.mod"]
+extensions: [.go]
+tools: [go]
+test_cmd: go test -v ./...
+test_hint: '_test\.go$'
+acceptance: {visible: factory_acceptance_test, heldout: factory_heldout_test}
+signature: '^func (?:\([^)]*\) )?[A-Z]\w*\(.*?\)|^type [A-Z]\w* '
+notes: "Go: tests live next to the code in the same package; test functions are TestXxx(t *testing.T)."
+litter: []

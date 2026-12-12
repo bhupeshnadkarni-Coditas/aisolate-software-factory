@@ -1,0 +1,5 @@
+bin/
+obj/
+.factory-results/
+*.user
+.vs/

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Questions for the organisers · Software Factory</title>
+<script>document.documentElement.dataset.theme = localStorage.getItem('factory-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');</script>
+<style>
+  @font-face { font-family: "Sunset Inter"; src: url(/static/fonts/sunset-inter-latin-variable.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Sunset Urbanist"; src: url(/static/fonts/sunset-urbanist-latin-variable.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  :root, [data-theme="light"] {
+    --bg: #F2F2EF; --panel: #FFFFFF; --panel2: #F5F5F5; --line: #EBE9EF; --line-strong: #758499;
+    --text: #171717; --muted: #736A85; --primary: #4A93FF; --on-primary: #070F1A; --link: #2D5898; --ring: #3467B2;
+    --bad: #B24034; --bad-bg: #FFEFED; --ok: #1E5F66; --ok-bg: #EDFDFF; --info-bg: #EDF4FF; --info-fg: #3467B2;
+    --shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 16px rgba(15,23,42,.05); color-scheme: light;
+  }
+  [data-theme="dark"] {
+    --bg: #070F1A; --panel: #0F1D33; --panel2: #162C4C; --line: #162C4C; --line-strong: #1E3B66;
+    --text: #F5F5F5; --muted: rgba(245,245,245,.68); --primary: #4A93FF; --on-primary: #070F1A; --link: #80B3FF; --ring: #80B3FF;
+    --bad: #FF8D80; --bad-bg: #33120F; --ok: #4AEDFF; --ok-bg: #0F2F33; --info-bg: #162C4C; --info-fg: #80B3FF;
+    --shadow: none; color-scheme: dark;
+  }
+  :root { --font: "Sunset Inter", -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --font-head: "Sunset Urbanist", var(--font);
+          --beam: linear-gradient(90deg, #FF7071, #FB9500, #E068D8); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); }
+  header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 2px solid transparent;
+           border-image: var(--beam) 1; padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+  h1 { font: 700 20px/1.2 var(--font-head); margin: 0; flex: 1 1 260px; }
+  h2 { font: 700 17px/1.3 var(--font-head); margin: 0 0 4px; }
+  main { max-width: 980px; margin: 0 auto; padding: 20px 24px 60px; }
+  .intro, .group { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 18px 22px; margin-bottom: 18px; box-shadow: var(--shadow); }
+  .intro p { margin: 6px 0; }
+  .group > p { margin: 0 0 10px; color: var(--muted); }
+  .group.must { border-color: var(--bad); }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--bad-bg); color: var(--bad); margin-left: 6px; vertical-align: 2px; }
+  .q { border-top: 1px solid var(--line); padding: 14px 0; }
+  .q:first-of-type { border-top: 0; }
+  .qhead { display: flex; gap: 10px; align-items: flex-start; }
+  .num { flex: 0 0 auto; min-width: 30px; height: 26px; border-radius: 8px; background: var(--panel2); display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+  .qtext { flex: 1; font-weight: 600; font-size: 15px; }
+  .meta { margin: 4px 0 8px 40px; color: var(--muted); font-size: 13px; }
+  .meta b { color: var(--text); font-weight: 600; }
+  .known { margin: 4px 0 8px 40px; font-size: 13px; background: var(--info-bg); color: var(--info-fg); border-radius: 8px; padding: 6px 10px; }
+  textarea { display: block; width: calc(100% - 40px); margin-left: 40px; min-height: 44px; resize: vertical; font: inherit; color: var(--text);
+             background: var(--panel2); border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px; }
+  textarea:focus-visible, button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  label.asked { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); white-space: nowrap; cursor: pointer; }
+  label.asked input { width: 18px; height: 18px; }
+  .q.done .num { background: var(--ok-bg); color: var(--ok); }
+  button, a.btn { font: 600 13px/1 var(--font); border-radius: 999px; padding: 9px 14px; border: 1px solid var(--line-strong);
+                  background: var(--panel); color: var(--text); cursor: pointer; text-decoration: none; }
+  button.primary { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+  #progress { font-weight: 600; color: var(--muted); }
+  #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
+           padding: 8px 16px; border-radius: 999px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.on { opacity: 1; }
+  @media print { header button, header a.btn, label.asked { display: none; } header { position: static; } textarea { border: 1px solid #999; min-height: 60px; } .group { break-inside: avoid; box-shadow: none; } }
+  @media (max-width: 600px) { main { padding: 14px; } .meta, .known { margin-left: 0; } textarea { margin-left: 0; width: 100%; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Questions for the organisers</h1>
+  <span id="progress" aria-live="polite"></span>
+  <button class="primary" id="copy" title="Copies every question with your answer, ready to paste to Claude">📋 Copy answers for Claude</button>
+  <button id="download">⬇ Download .md</button>
+  <button id="print">🖨 Print</button>
+  <a class="btn" href="/">← Dashboard</a>
+</header>
+<main>
+  <section class="intro">
+    <p><b>How to use it.</b> Open this page at the kickoff. Ask the <b>red group first</b>: those decide what we are allowed to do. Type each answer in its box (it saves by itself in this browser) and tick <b>asked</b>.</p>
+    <p>Then press <b>📋 Copy answers for Claude</b> and paste it into the Claude Code chat. Claude sets up the factory from it (profile, models, repo, checks) — you don't need the Settings tab.</p>
+    <p>Blue notes show what we already learned from the organisers' deck and calls — confirm those only if anything sounds different today.</p>
+  </section>
+  <div id="groups"></div>
+  <p style="text-align:center"><button id="clear">Clear all answers</button></p>
+</main>
+<div id="toast" role="status"></div>
+<script>
+const GROUPS = [
+  { id: "rules", must: true, title: "Ask first — the rules", intro: "A wrong guess here can cost the result, however good the build is.", qs: [
+    { q: "Will the judges run our factory on a NEW request, or judge what it built today?", why: "Decides whether we tune for one great result or for any request.", use: "Strategy for the whole day" },
+    { q: "May I use an AI assistant (Claude Code) on my laptop DURING the run — to watch the factory and advise me on its questions? I click every answer myself.", why: "Our plan is Claude watches and recommends, you decide. Only with their OK may Claude click answers itself.", use: "How Claude helps during the run",
+      known: "Deck: during the run you may watch, restart and answer the factory's questions." },
+    { q: "After the problem is revealed, may I still change the factory's CONFIGURATION (models, budgets, test command, settings)? Does \"nobody edits code\" mean the factory's code, or the product's code?", why: "Setup after the reveal is where most of our tuning happens.", use: "Whether Claude may keep configuring after the reveal" },
+    { q: "What counts as touching the run: restarting, answering its questions, sending a change, pressing Stop & deliver?", why: "Stay inside the rules while operating.", use: "Operator behaviour",
+      known: "Deck: watch, restart and answer its questions are allowed." },
+    { q: "If the codebase has NO tests, may we add a test setup (test runner + one smoke test) before the run?", why: "Without a test runner the factory cannot prove anything (seen in the fork trial).", use: "Setup commit on the repo" },
+  ]},
+  { id: "models", title: "Models, tokens and cost", intro: "Sets providers, budgets and the order models are tried in.", qs: [
+    { q: "Which models must we use? Endpoint base URL, key, model names. Only yours, or may we also use our own free keys (NVIDIA, Groq)?", why: "The organiser endpoint goes first in the chain.", use: "providers / models" ,
+      known: "Rule: the factory RUNS only on free or open models — no Claude, no Opus." },
+    { q: "Is there an allowed or banned model list? Does \"free or open\" mean open-weight only?", why: "Some free tiers also serve closed models (Gemini, GPT) — we avoid them.", use: "providers / models" },
+    { q: "Token quota or rate limit per team (per minute / per day)?", why: "A burnt quota means no more runs.", use: "budgets" },
+    { q: "How are tokens and cost scored? Do you give per-token prices?", why: "Decides how hard we save tokens.", use: "pricing / efficiency switches",
+      known: "Organiser hint: with everyone on free models, scoring may come down to tokens used." },
+    { q: "Usage meter or run recorder: do we need to plug in (headers, team id, recorder token)?", why: "Calls might not count if they bypass the meter.", use: "provider headers" },
+  ]},
+  { id: "start", title: "Starting point and code", intro: "Where the work starts and how it is checked.", qs: [
+    { q: "Do we start from a codebase (repo URL) or from a requirements document?", why: "Two different start modes.", use: "target / New run mode" },
+    { q: "Do we fork your repo, or work in a repo you give us access to? Which GitHub org — will you grant access?", why: "Pull requests must land in the right repo (fork trial: they can go to the original by mistake).", use: "delivery / gh setup" },
+    { q: "Language, framework, test command — does the codebase already have tests?", why: "The test command is the factory's only judge.", use: "target.test_cmd / lint_cmd" },
+    { q: "Hidden tests: which framework, where do they run, which names / paths / files do they import?", why: "Our code must match what the hidden tests look for.", use: "Added to the request",
+      known: "Deck: judged by \"our hidden tests pass, and nothing built earlier breaks\"." },
+    { q: "Is it a web UI, mobile web or API only? Which devices matter?", why: "Turns the screen check on or off and picks screen sizes.", use: "ui / serve settings" },
+    { q: "Database or Docker needed? Provided by you or ours to run?", why: "Tests may need a database running.", use: "services" },
+    { q: "Internet during the run? Are package installs (npm, pip, NuGet) allowed? Any Wi-Fi proxy?", why: "Installs and model calls all need network.", use: ".env proxy / planner rules" },
+    { q: "Design-system standards and skills pack (Potato login, Sunset UI): where are they, and do we get the npm access token?", why: "The rules expect Potato login and Sunset UI.", use: "standards / skills / .env",
+      known: "Deck rules: Potato login, Sunset UI, every change has tests, no keys in code." },
+  ]},
+  { id: "deliver", title: "Delivery, status and timing", intro: "How results and updates must reach you, and when.", qs: [
+    { q: "Where must the code live: branch rules, pull request into your repo or our fork? Merge it, or leave the PR open?", why: "Delivery ends at GitHub — the merge rule changes the last step.", use: "delivery" ,
+      known: "Organisers want pull / push / branch / PR best practice visible on GitHub." },
+    { q: "Status updates: where, which format, how often? Is there a webhook or screen to push to?", why: "Status every few minutes is a requirement.", use: "status.push / interval",
+      known: "Deck shape: task n of N · station · tests x of y · commits · cost $ · stuck on." },
+    { q: "How will requirement CHANGES arrive mid-run (chat, file, a person)?", why: "We feed changes in through the dashboard.", use: "Change channel" },
+    { q: "Will a \"client\" answer the factory's questions live? Who, and how?", why: "Decides whether the question card stays on.", use: "questions settings" },
+    { q: "Exact times: checkpoint, code freeze, final run, demo.", why: "The dashboard warns before each one.", use: "dashboard clock",
+      known: "Plan so far: 10:30 organiser presentation · 11:30 factory build starts · 13:30 checkpoint · 15:30 freeze · 16:00 demo." },
+    { q: "What must we submit at the end: repo link, PR, logs, cost report, slides?", why: "Prepare it before the freeze.", use: "Freeze checklist" },
+    { q: "Whose machine and OS runs the final evaluation?", why: "Paths and commands must work there too.", use: "Commands / stack" },
+  ]},
+];
+const KEY = "factory-organiser-answers";
+const store = JSON.parse(localStorage.getItem(KEY) || "{}");
+const save = () => localStorage.setItem(KEY, JSON.stringify(store));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let n = 0; const all = [];
+document.getElementById("groups").innerHTML = GROUPS.map((g) => `
+  <section class="group${g.must ? " must" : ""}" aria-labelledby="g-${g.id}">
+    <h2 id="g-${g.id}">${esc(g.title)}${g.must ? '<span class="tag">ask first</span>' : ""}</h2>
+    <p>${esc(g.intro)}</p>
+    ${g.qs.map((x) => { n++; const id = `${g.id}-${n}`; all.push({ id, n, g, x }); const v = store[id] || {};
+      return `<div class="q${v.asked ? " done" : ""}" id="q-${id}">
+        <div class="qhead"><span class="num" aria-hidden="true">${n}</span><div class="qtext" id="t-${id}">${esc(x.q)}</div>
+          <label class="asked"><input type="checkbox" data-asked="${id}" ${v.asked ? "checked" : ""}> asked</label></div>
+        <div class="meta"><b>Why:</b> ${esc(x.why)} · <b>Sets:</b> ${esc(x.use)}</div>
+        ${x.known ? `<div class="known">ℹ ${esc(x.known)}</div>` : ""}
+        <textarea data-ans="${id}" aria-labelledby="t-${id}" placeholder="Their answer…">${esc(v.a || "")}</textarea>
+      </div>`; }).join("")}
+  </section>`).join("");
+function progress() {
+  const answered = all.filter((q) => (store[q.id]?.a || "").trim()).length;
+  const asked = all.filter((q) => store[q.id]?.asked).length;
+  document.getElementById("progress").textContent = `${answered} of ${all.length} answered · ${asked} asked`;
+}
+document.addEventListener("input", (e) => {
+  const id = e.target.dataset.ans; if (!id) return;
+  store[id] = { ...(store[id] || {}), a: e.target.value };
+  if (e.target.value.trim() && !store[id].asked) { store[id].asked = true; document.querySelector(`[data-asked="${id}"]`).checked = true; document.getElementById("q-" + id).classList.add("done"); }
+  save(); progress();
+});
+document.addEventListener("change", (e) => {
+  const id = e.target.dataset.asked; if (!id) return;
+  store[id] = { ...(store[id] || {}), asked: e.target.checked }; document.getElementById("q-" + id).classList.toggle("done", e.target.checked); save(); progress();
+});
+function markdown() {
+  const lines = ["# Organiser answers — Team Aisolate", ""];
+  for (const g of GROUPS) {
+    lines.push(`## ${g.title}`, "");
+    for (const q of all.filter((q) => q.g === g)) lines.push(`${q.n}. **${q.x.q}**`, `   - Answer: ${(store[q.id]?.a || "").trim() || "(not answered)"}`, "");
+  }
+  return lines.join("\n");
+}
+const toast = (m) => { const t = document.getElementById("toast"); t.textContent = m; t.classList.add("on"); setTimeout(() => t.classList.remove("on"), 1800); };
+document.getElementById("copy").onclick = async () => { try { await navigator.clipboard.writeText(markdown()); toast("Copied — paste it into the Claude chat"); } catch { toast("Copy failed — use Download"); } };
+document.getElementById("download").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([markdown()], { type: "text/markdown" })); a.download = "organiser-answers.md"; a.click(); };
+document.getElementById("print").onclick = () => print();
+document.getElementById("clear").onclick = () => { if (!confirm("Clear every answer on this page?")) return; localStorage.removeItem(KEY); location.reload(); };
+progress();
+</script>
+</body>
+</html>

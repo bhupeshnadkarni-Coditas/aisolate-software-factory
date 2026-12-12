@@ -1,0 +1,12 @@
+# Template manifest — ASP.NET Core 8 minimal API + xUnit integration tests + GitHub Actions CI.
+name: dotnet-webapi
+description: ASP.NET Core 8 Web API (minimal APIs), xUnit + WebApplicationFactory tests, dotnet format, CI
+setup_cmd: dotnet restore
+target:
+  stack: dotnet                 # stacks/dotnet.yaml: TRX test report, C# naming, API signatures
+  test_cmd: ""                  # from the stack pack
+  lint_cmd: dotnet format --verify-no-changes
+  serve_cmd: dotnet run --project src/Api --urls http://localhost:5080
+  serve_url: http://localhost:5080
+gates:
+  replaceable_tests: [tests/Api.Tests/HealthTests.cs]   # scaffold placeholder (L22)

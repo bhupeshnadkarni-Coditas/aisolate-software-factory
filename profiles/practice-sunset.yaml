@@ -1,0 +1,13 @@
+# Profile for the private practice repo (React + Sunset UI) — layered over factory.yaml with --profile
+target:
+  repo: playground/sunset-app-src
+  test_cmd: npm test --silent
+  lint_cmd: npm run lint
+  serve_cmd: npm run build && npm run preview
+  serve_url: http://localhost:4173
+  e2e_cmd: npx playwright test --reporter=line
+ui:
+  axe_known: [color-contrast]
+delivery:
+  mode: github
+  base_branch: main

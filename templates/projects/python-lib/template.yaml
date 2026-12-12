@@ -1,0 +1,7 @@
+name: python-lib
+description: Python package with pytest and GitHub Actions CI
+setup_cmd: ""
+target:
+  test_cmd: uv run --no-project --with pytest python -m pytest -q --continue-on-collection-errors
+gates:
+  replaceable_tests: [tests/test_smoke.py]   # scaffold placeholder (L22)

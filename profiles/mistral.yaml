@@ -1,0 +1,19 @@
+# Mistral-only test profile (layered over factory.yaml): every role on Mistral's OPEN-WEIGHT models (Apache-2.0).
+# 12 Dec: our Mistral key returns 402 for API calls (free tier = Vibe app only). For an organiser-hosted or paid
+# Mistral endpoint: change base_url / api_key_env, then probe. Free plans may train on requests: no client code.
+# Check fit first:  factory doctor --profile profiles/mistral.yaml --model mistral-small-latest --provider mistral
+providers:                       # Mistral only, so the run measures Mistral and not the fallback chain
+  - name: mistral
+    base_url: https://api.mistral.ai/v1
+    api_key_env: [MISTRAL_API_KEY, Mistral]
+models:
+  default: {mistral: mistral-small-latest}      # coder, analyst, planner
+  review: {mistral: magistral-small-latest}     # tester, reviewer, arbiter: a different model from the coder
+  fast: {mistral: ministral-8b-latest}          # status writer
+  vision: {mistral: mistral-small-latest}       # UI check screenshots (it accepts images)
+model_info:                      # from Mistral's model listing (max_context_length)
+  mistral-small-latest: {context: 262144, max_output: 8192}
+  magistral-small-latest: {context: 262144, max_output: 8192}
+  ministral-8b-latest: {context: 262144, max_output: 8192}
+delivery:
+  mode: none

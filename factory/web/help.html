@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>document.documentElement.dataset.theme = localStorage.getItem('factory-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');</script>
+<title>Help · Aisolate Software Factory</title>
+<style>
+  @font-face { font-family: "Sunset Inter"; src: url(/static/fonts/sunset-inter-latin-variable.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Sunset Urbanist"; src: url(/static/fonts/sunset-urbanist-latin-variable.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Sunset Geist Mono"; src: url(/static/fonts/sunset-geist-mono-latin-variable.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  :root, [data-theme="light"] {
+    --bg: #F2F2EF; --panel: #FFFFFF; --panel2: #F5F5F5; --line: #EBE9EF; --line-strong: #758499;
+    --text: #171717; --muted: #736A85; --primary: #4A93FF; --on-primary: #070F1A; --link: #2D5898;
+    --ok: #1E5F66; --ok-bg: #EDFDFF; --warn: #D02F78; --warn-bg: #FFD6E7; --bad: #B24034; --bad-bg: #FFEFED;
+    --info-bg: #EDF4FF; --info-fg: #3467B2; --code-bg: #F5F5F5; color-scheme: light;
+  }
+  [data-theme="dark"] {
+    --bg: #070F1A; --panel: #0F1D33; --panel2: #162C4C; --line: #162C4C; --line-strong: #1E3B66;
+    --text: #F5F5F5; --muted: rgba(245,245,245,.68); --primary: #4A93FF; --on-primary: #070F1A; --link: #80B3FF;
+    --ok: #4AEDFF; --ok-bg: #0F2F33; --warn: #FFB8D5; --warn-bg: #4D1A33; --bad: #FF8D80; --bad-bg: #33120F;
+    --info-bg: #162C4C; --info-fg: #80B3FF; --code-bg: #070F1A; color-scheme: dark;
+  }
+  :root { --font: "Sunset Inter", -apple-system, "Segoe UI", Roboto, Arial, sans-serif; --head: "Sunset Urbanist", var(--font);
+          --mono: "Sunset Geist Mono", ui-monospace, Consolas, monospace; --beam: linear-gradient(90deg, #FF7071, #FB9500, #E068D8); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 var(--font); }
+  a { color: var(--link); }
+  header { position: sticky; top: 0; z-index: 5; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--beam); }
+  header h1 { margin: 0; font: 700 19px var(--head); }
+  .team { padding: 3px 14px; border-radius: 999px; background: var(--beam); color: #171717; font: 700 15px var(--head); }
+  header .sp { margin-left: auto; display: flex; gap: 8px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--text); text-decoration: none; font: 600 13px var(--font); cursor: pointer; min-height: 34px; }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .wrap { display: grid; grid-template-columns: 250px 1fr; gap: 24px; max-width: 1280px; margin: 0 auto; padding: 24px; }
+  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } nav.toc { position: static !important; } }
+  nav.toc { position: sticky; top: 76px; align-self: start; background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: 16px 18px; font-size: 14px; }
+  nav.toc b { display: block; font: 700 12px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 10px 0 4px; }
+  nav.toc a { display: block; padding: 3px 0; text-decoration: none; color: var(--text); }
+  nav.toc a:hover { color: var(--link); }
+  main section { background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: 22px 26px; margin-bottom: 18px; }
+  h2 { font: 700 24px/1.25 var(--head); margin: 0 0 8px; }
+  h3 { font: 700 17px var(--head); margin: 20px 0 6px; }
+  p { margin: 8px 0; } li { margin: 4px 0; }
+  .lead { color: var(--muted); font-size: 16px; }
+  .key { display: inline-block; padding: 1px 8px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--panel2); font: 600 13px var(--font); white-space: nowrap; }
+  code, pre { font-family: var(--mono); font-size: 13px; }
+  code { background: var(--code-bg); padding: 1px 6px; border-radius: 6px; }
+  pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; overflow-x: auto; white-space: pre-wrap; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  .steps { counter-reset: s; list-style: none; padding: 0; }
+  .steps > li { counter-increment: s; position: relative; padding: 10px 12px 10px 50px; margin: 8px 0; background: var(--panel2); border-radius: 12px; }
+  .steps > li::before { content: counter(s); position: absolute; left: 12px; top: 10px; width: 26px; height: 26px; border-radius: 50%; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; font: 700 13px var(--font); }
+  .callout { border-left: 4px solid var(--primary); background: var(--info-bg); padding: 10px 14px; border-radius: 10px; margin: 10px 0; }
+  .callout.red { border-color: var(--bad); background: var(--bad-bg); } .callout.amber { border-color: var(--warn); background: var(--warn-bg); }
+  .callout.green { border-color: var(--ok); background: var(--ok-bg); }
+  .pipe { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+  .pipe span { padding: 6px 12px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); font: 600 13px var(--font); }
+  .pipe span.ai { background: var(--info-bg); color: var(--info-fg); border-color: var(--primary); }
+  .pipe i { align-self: center; color: var(--muted); font-style: normal; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+  .card { background: var(--panel2); border-radius: 14px; padding: 12px 14px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <span class="team">Team Aisolate</span>
+  <h1>Software Factory · Help</h1>
+  <div class="sp">
+    <a class="btn primary" href="/">← Back to the dashboard</a>
+    <button class="btn" id="themeBtn"></button>
+  </div>
+</header>
+
+<div class="wrap">
+<nav class="toc" aria-label="Contents">
+  <b>Most important</b>
+  <a href="#attend">🔔 Attending to alerts &amp; questions</a>
+  <a href="#start">▶ Starting a new problem</a>
+  <a href="#change">✎ Sending a client change</a>
+  <a href="#clarity">🧭 Questions, assumptions &amp; decisions</a>
+  <a href="#freeze">⏹ Stop &amp; deliver (code freeze)</a>
+  <b>The dashboard</b>
+  <a href="#tour">Tour of every panel</a>
+  <a href="#alerts">Every alert and what to do</a>
+  <a href="#controls">Controls</a>
+  <a href="#settings">⚙ Settings (switches, Arm A / Arm B)</a>
+  <b>The factory</b>
+  <a href="#what">What it is</a>
+  <a href="#stations">The stations</a>
+  <a href="#checks">How it checks itself</a>
+  <a href="#models">Models &amp; free-tier limits</a>
+  <a href="#skills">Skills packs</a>
+  <a href="#github">GitHub delivery</a>
+  <b>On the day</b>
+  <a href="#day">Saturday timeline</a>
+  <a href="#rules">Rules: allowed / not allowed</a>
+  <a href="#trouble">If something goes wrong</a>
+  <a href="#commands">Command cheat sheet</a>
+  <a href="#glossary">Glossary</a>
+</nav>
+
+<main>
+<section>
+  <h2>Start here</h2>
+  <p class="lead">The factory builds software on its own. Your job on the day is to <b>start it</b>, <b>watch the "What do I need to do?" panel</b>, and <b>act only when it turns red or chimes</b>: answer a question, send a change, restart if it stopped, and press Stop &amp; deliver before the freeze.</p>
+  <div class="callout">Before anything else, click <span class="key">🔕 Sound off</span> in the dashboard header so it says <span class="key">🔔 Sound on</span>. Browsers only allow sound after one click on the page. After that the dashboard chimes whenever you are needed.</div>
+</section>
+
+<!-- ───────────── MOST IMPORTANT ───────────── -->
+<section id="attend">
+  <h2>🔔 Attending to alerts &amp; questions</h2>
+  <p>When the factory needs you, three things happen together:</p>
+  <ul>
+    <li>A <b>red bar</b> appears at the top of the dashboard saying what needs attention.</li>
+    <li>A <b>two-tone chime plays every 5 seconds</b> (if sound is on) until you deal with it.</li>
+    <li>For questions, a <b>red bar "The factory needs N decisions"</b> with a countdown appears on <b>every tab</b>, the <b>Requirements</b> tab gets a red badge, and a browser notification pops up.</li>
+  </ul>
+  <h3>Questions from the factory (one card, one timer)</h3>
+  <ol class="steps">
+    <li>Click <span class="key">Answer now →</span> in the red bar. The <b>Requirements</b> tab opens on the decision card.</li>
+    <li>Each question shows <b>why it matters</b> and 2–4 options, each with its consequence. The <b>Recommended</b> option is already selected.</li>
+    <li>Change only what you know better: click another option, press its number key (1–4), or choose <b>Other</b> and type. Below the questions, <span class="key">✎ Correct</span> fixes an assumption the factory would otherwise make.</li>
+    <li>Press <span class="key">Submit answers</span>, or <span class="key">Accept all recommended</span> if they look right. Building starts straight away.</li>
+    <li>If you do nothing, when the countdown ends (2 minutes by default) it continues with the <b>recommended options</b>. A half-filled card is sent just before the timer ends, so your choices are not lost.</li>
+  </ol>
+  <div class="callout green">Answering questions is <b>allowed</b> by the rules ("You may watch, restart and answer its questions").</div>
+  <h3>Any other red alert</h3>
+  <ol class="steps">
+    <li>Read the alert in the red bar and the matching line in <b>What do I need to do?</b>. Each line says what happened and what to do ("No action…" or an instruction). The <a href="#alerts">alert table</a> below lists them all.</li>
+    <li>Do what it says, then click <span class="key">✓ Acknowledge — stop the chime</span>.</li>
+    <li>A <b>new, different</b> red alert chimes again even after you acknowledged an earlier one. The same alert coming back later chimes again too.</li>
+  </ol>
+  <p class="muted">Amber and green lines never chime: amber is "worth knowing, no action needed yet", green is "all fine".</p>
+</section>
+
+<section id="start">
+  <h2>▶ Starting a new problem</h2>
+  <p>Click <span class="key">＋ New run</span> in the header (or the <b>New run</b> tab). The same form takes a new problem <i>or</i> a change to the running job.</p>
+  <h3>A. A feature on an existing codebase (the likely Saturday format)</h3>
+  <ol class="steps">
+    <li>Choose <span class="key">A feature on an existing codebase</span>.</li>
+    <li><b>Paste</b> the problem statement exactly as given, or <b>upload</b> the file (.md, .txt, .pdf, .docx).</li>
+    <li><b>Profile</b>: pick the one you prepared at 9:45 (e.g. <code>profiles/saturday.yaml</code>). It holds the models, commands and delivery settings for their codebase.</li>
+    <li><b>Codebase folder</b>: leave blank to use the profile's, or type it (e.g. <code>playground/their-repo</code>).</li>
+    <li>Press <span class="key">▶ Start the factory</span> and read the confirmation (what will run, on which folder), then OK.</li>
+    <li>The dashboard shows "The factory is starting up", then switches to the live run. From now on it is <b>hands off</b>.</li>
+  </ol>
+  <h3>B. A requirements document → a new project</h3>
+  <ol class="steps">
+    <li>Choose <span class="key">A requirements document → new project</span>.</li>
+    <li>Upload the document (or paste it).</li>
+    <li><b>Project template</b>: <code>react-sunset</code> for a web app with Sunset UI, <code>dotnet-webapi</code> for a C# API, <code>python-lib</code> for Python.</li>
+    <li><b>New project folder</b>: keep the suggested <code>playground/app-…</code> or name it.</li>
+    <li>Start. The factory creates the project and splits the document into features (shown under <b>Requirements → Backlog</b>). Before feature 1 it may show <b>one</b> decision card about the whole backlog; then it builds the features one by one.</li>
+  </ol>
+  <div class="callout">The run is its <b>own program</b>: closing or restarting the dashboard does not stop it. "Start anyway if a run is going" starts a second factory. Leave it unticked on Saturday: one factory at a time.</div>
+</section>
+
+<section id="change">
+  <h2>✎ Sending a client change</h2>
+  <p>The organisers may change the problem mid-run. Treat it like a real client change request.</p>
+  <ol class="steps">
+    <li>Either: in <b>New run</b>, choose <span class="key">A change to the job that is running</span> and <b>paste or upload</b> it (.md, .txt, .pdf, .docx), then <span class="key">✉ Send the change</span>. Or: in <b>Overview → Controls</b>, paste it into <b>Client change</b> and press <span class="key">Send change to the factory</span>. Or: on <b>Requirements → Assumptions</b>, press <span class="key">✎ Change</span> on the assumption that is wrong.</li>
+    <li>It shows "1 change(s) queued".</li>
+    <li>Before its <b>next task</b> (never in the middle of an edit) the factory picks it up. In the timeline you see <i>change v2 received</i>, then a summary such as "2 new, 1 changed criteria · 1 finished task kept, 2 new tasks".</li>
+    <li>What it does: updates the acceptance criteria (requirements v2), rewrites the acceptance tests, keeps finished green work, and re-plans only what is left. The <b>Plan</b> table marks new tasks <span class="key">change v2</span>.</li>
+  </ol>
+  <p class="muted">Each change costs about 3 model calls. A change that arrives after the build is still applied at the final check. Other routes: <code>uv run factory change --text "…"</code> or <code>--file change.pdf</code>.</p>
+</section>
+
+<section id="freeze">
+  <h2>⏹ Stop &amp; deliver (code freeze at 3:30)</h2>
+  <ol class="steps">
+    <li>At <b>3:15</b>, when the clock chip and an alert say so, press <span class="key">⏹ Stop &amp; deliver</span> and confirm.</li>
+    <li>The factory finishes the coding attempt in progress (this can take 5–15 minutes), starts nothing new, runs the final check and delivers the <b>last green commit</b> (pushed, plus a PR if GitHub delivery is on).</li>
+    <li>Wait until the timeline shows <i>done</i>. Then make sure the last commit is pushed. <b>Your last commit is your submission.</b></li>
+  </ol>
+  <p class="muted">Pressed it by mistake? <span class="key">↺ Undo stop</span>. Need a breather? <span class="key">⏸ Pause</span> waits at the next safe point; <span class="key">▶ Resume</span> continues.</p>
+</section>
+
+<!-- ───────────── DASHBOARD ───────────── -->
+<section id="tour">
+  <h2>Tour of every tab</h2>
+  <p>The header is always visible: team name · live dot (green = updating) · <b>Run</b> selector (follow the latest or pin one) · competition clock chips · <span class="key">＋ New run</span> · <span class="key">❓ Help</span> · <span class="key">🔔 Sound</span> · <span class="key">☀/☾</span> theme. Below it, the <b>red bars</b> appear on every tab when you are needed. The tab you were on is remembered, and each tab has its own link (e.g. <code>/#requirements</code>).</p>
+  <table>
+    <tr><th style="width:20%">Tab</th><th>What it shows</th><th style="width:28%">Look for</th></tr>
+    <tr><td><b>Overview</b></td><td><b>What do I need to do?</b> (🟢 fine · 🟡 worth knowing · 🔴 act now) · <b>Where are we</b> (pipeline of stations, current task, what it is stuck on) · KPI tiles (tests, tokens, time, tasks, criteria proven, cost) · a <b>Requirements clarity</b> snapshot · <b>Controls</b> (pause, stop &amp; deliver, client change) · <b>Live timeline</b>.</td><td>Mostly "Running normally". The lit station moving left to right.</td></tr>
+    <tr><td><b>Requirements</b></td><td>The <b>decision card</b> when questions wait · clarity numbers (asked, answered, defaulted, code facts checked, corrected, still assumed) · <b>Assumptions</b> with kind, impact and status, filterable, each changeable · <b>Decisions</b> log · <b>Backlog</b> (features, their requests, deferred items) · <b>Acceptance criteria → proof</b> and the full request.</td><td>"Worth a look" filter = product guesses nobody confirmed. All criteria "proven" = a shipped feature.</td></tr>
+    <tr><td><b>Build &amp; evidence</b></td><td>The plan (done / running / todo, tokens per task; change tasks tagged) · organiser status block with <span class="key">Copy status</span> and links to the run's reports (verification, review, UI check, clarifications, brief) · UI screenshots.</td><td>Tasks turning "done".</td></tr>
+    <tr><td><b>Models &amp; cost</b></td><td>Model health per provider · where the tokens go (by role, by model) · free-tier usage per key with daily limits.</td><td>"cooling" = temporarily skipped; a bar near 100% = that key is about to be skipped.</td></tr>
+    <tr><td><b>Learnings</b></td><td>Lessons ledger, run history, this run's corrections and the efficiency switches.</td><td>Repeated gate rejections.</td></tr>
+    <tr><td><b>Settings</b></td><td>Every switch and limit the next run uses; presets; read-only providers, models and pipeline. See <a href="#settings">Settings</a>.</td><td>The "changed" marks.</td></tr>
+    <tr><td><b>New run</b></td><td>Start a feature, a requirements document, or send a change to the running job; shows the launched command and its last log lines.</td><td>"● Running" after you start.</td></tr>
+  </table>
+</section>
+
+<section id="clarity">
+  <h2>🧭 Questions, assumptions &amp; decisions</h2>
+  <p>Before building, the Analyst writes down every guess it makes and sorts it:</p>
+  <table>
+    <tr><th style="width:18%">Kind</th><th>Example</th><th style="width:40%">What the factory does</th></tr>
+    <tr><td><b>Code fact</b></td><td>"Sunset UI exports Container", "src/pages/Home.tsx exists"</td><td>Checks it <b>in the code</b> (the library's real export list, the repo's files), at zero tokens. Never asks you. A wrong fact is corrected before building (one extra Analyst call).</td></tr>
+    <tr><td><b>Product, high impact</b></td><td>"Discount: live % or fixed when applied?"</td><td><b>Asks you</b> on the decision card, with a recommendation. The tests follow your answer.</td></tr>
+    <tr><td><b>Product, low impact / cosmetic</b></td><td>"Amounts use two decimals"</td><td>Shown under Assumptions and in the PR. Press <span class="key">✎ Change</span> if it is wrong.</td></tr>
+  </table>
+  <p>All decisions land in the run's <code>clarifications.md</code>, the <b>Decisions</b> panel and the PR description ("Assumptions &amp; decisions"). Cost: about 1k more tokens per feature; idle time at most one timer per card (2 min by default). It never waits longer.</p>
+</section>
+
+<section id="alerts">
+  <h2>Every alert and what to do</h2>
+  <table>
+    <tr><th></th><th>Alert</th><th>What to do</th></tr>
+    <tr><td>🔴</td><td>The factory needs N decision(s) …</td><td><span class="key">Answer now →</span>, then Submit or Accept all recommended on the decision card. Otherwise it continues with the recommended options.</td></tr>
+    <tr><td>🔴</td><td>No update from the factory for over 10 minutes.</td><td>Look at the terminal or log. If it crashed: restart. For a requirements document use the same command with <code>--start-feature N</code> (N = the feature it was on). Commits so far are safe.</td></tr>
+    <tr><td>🔴</td><td>"<i>provider</i> is cooling down…" and no other provider is available</td><td>Every model provider is failing: run <code>uv run factory doctor</code>, check the keys and Wi-Fi.</td></tr>
+    <tr><td>🔴</td><td>freeze at 15:30, in ≤ 15 min</td><td>Press <span class="key">⏹ Stop &amp; deliver</span> now.</td></tr>
+    <tr><td>🟡</td><td>The factory is starting up…</td><td>Nothing. It is creating the project and planning; the screen switches to the run.</td></tr>
+    <tr><td>🟡</td><td>Stop &amp; deliver is ON / The factory is PAUSED</td><td>Expected if you pressed it. Undo stop or Resume to continue.</td></tr>
+    <tr><td>🟡</td><td><i>provider</i> is cooling down for N min after timeouts.</td><td>Nothing. Other providers are covering.</td></tr>
+    <tr><td>🟡</td><td>Token budget … / Run time … (over 80%)</td><td>Nothing. At 100% it stops building and delivers what is green.</td></tr>
+    <tr><td>🟡</td><td>N rollbacks recently — the coder is struggling</td><td>Nothing. Attempts are capped; the task is skipped and the repo stays green.</td></tr>
+    <tr><td>🟡</td><td>checkpoint / demo / freeze in ≤ 25 min</td><td>Get ready; at 3:15 Stop &amp; deliver.</td></tr>
+    <tr><td>🟢</td><td>Running normally · rate-limit hits (keys rotate) · Run finished: success</td><td>Nothing. After success, open the PR / verification.</td></tr>
+    <tr><td>🟡</td><td>Run finished: partial …</td><td>Read <i>verification.md</i>: which criteria are unproven. Unmet tests were moved to the run folder; the repo is at its last green commit.</td></tr>
+  </table>
+</section>
+
+<section id="controls">
+  <h2>Controls</h2>
+  <div class="grid2">
+    <div class="card"><b>⏸ Pause / ▶ Resume</b><p>Waits at the next safe point (between tasks or attempts), never mid-edit.</p></div>
+    <div class="card"><b>⏹ Stop &amp; deliver / ↺ Undo stop</b><p>No new tasks or features; final check; deliver the last green commit.</p></div>
+    <div class="card"><b>Send change to the factory</b><p>Queues a client change; applied before the next task.</p></div>
+    <div class="card"><b>Copy status</b><p>Copies the organiser-format status block for pasting.</p></div>
+  </div>
+  <p class="muted">Buttons work only from this laptop. Another screen (projector) can <b>watch</b> with <code>uv run factory dashboard --host 0.0.0.0</code> but cannot press buttons.</p>
+</section>
+
+<!-- ───────────── FACTORY ───────────── -->
+<section id="settings">
+  <h2>⚙ Settings (switches, Arm A / Arm B)</h2>
+  <p>The <b>Settings</b> tab shows every switch and limit, grouped (requirements clarity, efficiency switches, quality gates, budgets, workers &amp; roles, delivery &amp; status), each with what it does and what it costs in tokens or time.</p>
+  <ol class="steps">
+    <li>Flip a switch or change a number: it is saved at once and the <b>next run</b> uses it. A run already going keeps the settings it started with.</li>
+    <li><b>Efficiency presets</b>: <span class="key">Arm A</span> = the old factory (every efficiency switch off) · <span class="key">Arm B</span> = the four Story 33 switches on (the bakeoff arms) · <span class="key">Saturday</span> = as committed in factory.yaml (recommended).</li>
+    <li>Anything changed shows <span class="key">changed</span> with a "reset to …" link; <span class="key">Reset all to factory.yaml</span> undoes everything.</li>
+  </ol>
+  <p class="muted">Where it is stored: <code>factory.local.yaml</code> (not in git), applied after factory.yaml and after a profile. Providers, model names and API keys are read-only here: keys stay in <code>.env</code> and the page only counts them.</p>
+</section>
+
+<section id="what">
+  <h2>What the factory is</h2>
+  <p>A team of AI agents, run by plain code, that takes a feature request (or a requirements document) and <b>plans, tests, codes, checks, reviews and delivers</b> it with nobody touching the code. It runs only on <b>free, open-weight models</b>. Its guiding rules:</p>
+  <ul>
+    <li><b>Code decides, AI creates.</b> Every pass/fail decision is made by tests and plain code, never by an AI saying "done".</li>
+    <li><b>Nobody marks their own homework.</b> A separate Tester writes the acceptance tests from the ticket, and some of them are kept hidden from the coder.</li>
+    <li><b>Never end worse than you started.</b> Every green step is a commit; every failed attempt is rolled back.</li>
+    <li><b>Never hang on one model.</b> Five free providers, quota-aware key rotation, and a timeout breaker per model.</li>
+  </ul>
+</section>
+
+<section id="stations">
+  <h2>The stations</h2>
+  <div class="pipe"><span>Scout</span><i>→</i><span>Baseline</span><i>→</i><span class="ai">Analyst</span><i>→</i><span class="ai">Planner</span><i>→</i><span class="ai">Tester</span><i>→</i><span class="ai">Build (coder)</span><i>→</i><span>UI check</span><i>→</i><span class="ai">Review</span><i>→</i><span>Final + Verifier</span><i>→</i><span>Deliver</span></div>
+  <p class="muted">Blue = an AI does creative work · grey = plain code (exact, free).</p>
+  <table>
+    <tr><td style="width:20%"><b>Scout</b></td><td>Maps the codebase without AI: languages, stack (React, .NET, Java, Go, Python), files, public API, an example test. Every role reads this brief instead of raw code.</td></tr>
+    <tr><td><b>Baseline</b></td><td>Runs the tests before any change, so already-failing tests are never blamed on the factory. Starts databases if configured.</td></tr>
+    <tr><td><b>Analyst</b></td><td>Turns the request into numbered, testable acceptance criteria (AC1, AC2…). Asks you only about real ambiguities.</td></tr>
+    <tr><td><b>Planner</b></td><td>Splits the work into 1–4 small tasks, each one commit.</td></tr>
+    <tr><td><b>Tester</b></td><td>Writes acceptance tests from the ticket: a <b>visible</b> set (committed, protected) and a <b>held-out</b> set (sealed, used only in the final check).</td></tr>
+    <tr><td><b>Build</b></td><td>The coder works task by task, cheapest first: Aider → whole-file → Aider. After each attempt: scope, secrets and tests. Green = commit; red = roll back and retry with the error (max 3).</td></tr>
+    <tr><td><b>UI check</b></td><td>Opens the app on phone, tablet and desktop: screenshots, measured layout (tap targets, overflow, overlap, text size), accessibility, a vision-model review.</td></tr>
+    <tr><td><b>Review</b></td><td>The Sunset UI linter plus one AI review against the team checklist; blockers go back to the coder once.</td></tr>
+    <tr><td><b>Final + Verifier</b></td><td>The full suite plus the held-out tests; up to 2 fix-ups. The Verifier maps every criterion to the test that proves it.</td></tr>
+    <tr><td><b>Deliver</b></td><td>Branch, pushes, a PR with the evidence, squash-merge only when the final check and CI are green.</td></tr>
+  </table>
+</section>
+
+<section id="checks">
+  <h2>How it checks itself</h2>
+  <ul>
+    <li><b>Ratchet:</b> no test that passed before may fail after (checked by test name), and every task must make progress.</li>
+    <li><b>Scope and secrets gates:</b> no oversized changes, no edits to protected files, no API keys in code.</li>
+    <li><b>Held-out tests:</b> catch code written only to pass the visible tests.</li>
+    <li><b>Arbiter:</b> when the same acceptance tests keep failing, a different model judges <i>test wrong or code wrong?</i> against the client's criterion. Wrong tests are <b>rewritten</b>, never waived; code still decides.</li>
+    <li><b>Verifier:</b> criterion → test → result. A test file that never loaded proves nothing.</li>
+    <li><b>Honest outcomes:</b> "partial" runs say exactly what is unproven; unmet tests are parked so the next feature starts green.</li>
+  </ul>
+</section>
+
+<section id="models">
+  <h2>Models &amp; free-tier limits</h2>
+  <p>Only <b>free, open-weight</b> models run (organisers' rule: "free or open models, no Claude, no Opus"). Providers are tried in order:</p>
+  <table>
+    <tr><th>Provider</th><th>Used for</th><th>Notes</th></tr>
+    <tr><td>NVIDIA</td><td>Nemotron 3 Ultra (main), Nemotron 3.5 Super VL (vision, status)</td><td>~40 req/min; the large Ultra can queue</td></tr>
+    <tr><td>Groq (3 keys)</td><td>Qwen3.8-27B (coder), gpt-oss-120b (tester, reviewer, arbiter), gpt-oss-20b (status)</td><td>Per key and model: 30/min, 8K tokens/min, 200K tokens/day</td></tr>
+    <tr><td>Google AI Studio</td><td>Gemma 4 (vision fallback only, never Gemini)</td><td>Slow (~45 s); free-tier prompts may be used for training</td></tr>
+    <tr><td>Z.ai</td><td>GLM Flash (backup)</td><td>Free, thinking switched off to save tokens</td></tr>
+    <tr><td>Cloudflare Workers AI</td><td>Backup of last resort</td><td>10,000 "neurons" a day (resets 05:30 IST)</td></tr>
+  </table>
+  <p>The factory <b>counts tokens and requests per provider, key and model</b>, skips a key before it would be refused, rotates keys, and rests a key exactly as long as a rate-limit reply says. Model names live in <code>.env</code> (e.g. <code>GROQ_MODEL_REVIEW</code>) so you can switch models without code.</p>
+</section>
+
+<section id="skills">
+  <h2>Skills packs</h2>
+  <div class="grid2">
+    <div class="card"><b>Sunset UI</b> (React apps using the Sunset UI package)<p>Official Sunset ESLint rules block commits; the coder gets the Sunset rules plus the right component guides (and the <code>AuthSplit</code> sign-in page for login work); the reviewer gets the full rules.</p></div>
+    <div class="card"><b>Potato</b> (company single sign-on + HR data)<p>Switches on only when the request mentions sign-in, employees, attendance or leaves. PKCE sign-in, client secret kept server-side, tested reference code, stubbed tests, reviewer checklist.</p></div>
+  </div>
+</section>
+
+<section id="github">
+  <h2>GitHub delivery</h2>
+  <p>With <code>delivery.mode: github</code>: pull the base branch, one branch per feature (<code>feat/…</code>), push after every green commit, CHANGELOG entry, a PR with criteria, evidence and token cost, then <b>squash-merge only when the final check and CI are green</b> (it waits for CI to register; it never merges unchecked). A new project from a document can get its own private repo (<code>delivery.new_repo.create: true</code>).</p>
+</section>
+
+<!-- ───────────── DAY ───────────── -->
+<section id="day">
+  <h2>Saturday timeline</h2>
+  <table>
+    <tr><td style="width:14%"><b>Before 9:00</b></td><td>Laptop plugged in, sleep off, updates paused. <code>uv run factory doctor</code> all PASS. Dashboard open, <span class="key">🔔 Sound on</span>.</td></tr>
+    <tr><td><b>9:00</b></td><td>Fill in the kickoff table (RUNBOOK.md): models, starting point, stack, repo rules, status format, usage meter, skills pack, how changes arrive.</td></tr>
+    <tr><td><b>9:45</b></td><td>Write <code>profiles/saturday.yaml</code> (see <code>docs/SATURDAY-9AM-PLAYBOOK.md</code>), doctor, one small smoke run, commit the profile, set the clock times.</td></tr>
+    <tr><td><b>10:30</b></td><td>▶ Start the factory with the real problem. Hands off.</td></tr>
+    <tr><td><b>1:30</b></td><td>Checkpoint: push a working version.</td></tr>
+    <tr><td><b>Any time</b></td><td>Answer questions, send changes, restart if it stops.</td></tr>
+    <tr><td><b>3:15</b></td><td>⏹ Stop &amp; deliver. <b>3:30</b> code freeze: the last commit is the submission.</td></tr>
+  </table>
+</section>
+
+<section id="rules">
+  <h2>Rules: allowed / not allowed</h2>
+  <div class="grid2">
+    <div class="callout green"><b>Allowed</b><ul><li>Watch the dashboard</li><li>Answer the factory's questions</li><li>Send client changes the organisers give</li><li>Pause, restart, Stop &amp; deliver</li><li>Configure profiles and models before starting</li></ul></div>
+    <div class="callout red"><b>Not allowed</b><ul><li>Editing the code the factory builds</li><li>Claude / Opus (or other closed frontier models) at run time</li><li>Extra accounts to dodge rate limits</li></ul></div>
+  </div>
+</section>
+
+<section id="trouble">
+  <h2>If something goes wrong</h2>
+  <table>
+    <tr><th>Symptom</th><th>Fix</th></tr>
+    <tr><td>Dashboard says "no update for 10 min"</td><td>Check the run's log (Start panel shows its path). Restart; for a document add <code>--start-feature N</code>.</td></tr>
+    <tr><td>All providers failing</td><td><code>uv run factory doctor</code>; check Wi-Fi and keys in <code>.env</code>.</td></tr>
+    <tr><td>Rate limits everywhere</td><td>Normal on free tiers: keys rest and rotate automatically. Lower <code>budgets.max_task_tokens</code> if it persists.</td></tr>
+    <tr><td>No sound</td><td>Click anywhere on the dashboard once (browsers need a click after a reload); check <span class="key">🔔 Sound on</span>.</td></tr>
+    <tr><td>Dashboard closed by accident</td><td><code>uv run factory dashboard</code> again. The run kept going.</td></tr>
+    <tr><td>Database needed</td><td>Start Docker Desktop; fill <code>services:</code> in the profile.</td></tr>
+  </table>
+</section>
+
+<section id="commands">
+  <h2>Command cheat sheet</h2>
+<pre>uv run factory doctor                         # check keys, models, tools
+uv run factory dashboard                      # this control screen (http://localhost:5050)
+uv run factory run --profile profiles/saturday.yaml --request-file problem.md
+uv run factory run --requirements-file doc.pdf --template react-sunset --new-project playground/app
+uv run factory run … --start-feature 3        # restart a document run at feature 3
+uv run factory change --text "Also add …"     # client change (or --file change.pdf)
+uv run factory control pause | resume | stop  # the same levers as the buttons
+uv run factory control answer "EUR"           # answer a waiting question
+uv run factory push-test                      # test status push to Slack/Teams/URL
+uv run factory learn                          # lessons from past runs</pre>
+</section>
+
+<section id="glossary">
+  <h2>Glossary</h2>
+  <table>
+    <tr><td style="width:24%"><b>Acceptance criteria (AC)</b></td><td>Numbered, testable statements of what the client asked for.</td></tr>
+    <tr><td><b>Held-out tests</b></td><td>Extra acceptance tests the coder never sees; run only in the final check.</td></tr>
+    <tr><td><b>Ratchet</b></td><td>The rule that nothing that worked before may break.</td></tr>
+    <tr><td><b>Partial</b></td><td>Some work committed, but not every criterion proven. The repo stays at its last green commit.</td></tr>
+    <tr><td><b>Parked</b></td><td>Unmet tests moved out of the repo into the run folder, so the next feature starts green.</td></tr>
+    <tr><td><b>Arbiter</b></td><td>Decides whether a stuck test or the code is wrong; repairs wrong tests.</td></tr>
+    <tr><td><b>Profile</b></td><td>A small YAML file with one target's settings, layered over <code>factory.yaml</code>.</td></tr>
+    <tr><td><b>Breaker / cooling down</b></td><td>A model that timed out is skipped for 5 minutes; others cover.</td></tr>
+    <tr><td><b>Resting key</b></td><td>A key that hit a rate limit waits exactly as long as the provider asked.</td></tr>
+  </table>
+</section>
+</main>
+</div>
+<script>
+const btn = document.getElementById("themeBtn");
+const paint = () => { btn.textContent = document.documentElement.dataset.theme === "dark" ? "☀ Light" : "☾ Dark"; };
+btn.onclick = () => { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; localStorage.setItem("factory-theme", t); paint(); };
+paint();
+</script>
+</body>
+</html>

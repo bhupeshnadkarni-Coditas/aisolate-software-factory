@@ -1,0 +1,12 @@
+# Java with Maven (Spring Boot etc.). Surefire writes JUnit XML by default. Uses ./mvnw when the repo has it.
+name: java-maven
+detect: ["pom.xml"]
+extensions: [.java, .kt]
+tools: [java]
+test_cmd: "{mvnw} -q -B test"
+report: {format: junit, path: "**/target/surefire-reports/TEST-*.xml"}
+test_hint: '(^|/)src/test/'
+acceptance: {visible: FactoryAcceptanceTest, heldout: FactoryHeldoutTest}
+signature: '^\s*public [^=;{]*\(.*?\)|^\s*public (?:final |abstract )*(?:class|record|interface|enum) \w+'
+notes: "Java: tests under src/test/java in the same package as the code; the class name must equal the file name."
+litter: ["target/"]

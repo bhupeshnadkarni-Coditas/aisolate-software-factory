@@ -1,0 +1,12 @@
+# Live test of delivery.new_repo: requirements document → new project → its own GitHub repo → branch + PR.
+budgets: {max_features: 1, max_tasks: 2}
+questions: {enabled: false}
+delivery:
+  mode: github
+  merge: squash_when_green
+  wait_for_ci: true
+  new_repo:
+    create: true
+    owner: ""
+    visibility: private
+    name: aisolate-factory-test

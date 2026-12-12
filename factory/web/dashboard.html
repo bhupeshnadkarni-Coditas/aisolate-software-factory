@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>document.documentElement.dataset.theme = localStorage.getItem('factory-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');</script>
+<title>Software Factory · control screen</title>
+<style>
+  /* Sunset UI theme — values from the design system's tokens.json (light = .sunset-root, dark = [data-sunset-theme=dark]) */
+  @font-face { font-family: "Sunset Inter"; src: url(/static/fonts/sunset-inter-latin-variable.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Sunset Urbanist"; src: url(/static/fonts/sunset-urbanist-latin-variable.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Sunset Geist Mono"; src: url(/static/fonts/sunset-geist-mono-latin-variable.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  :root, [data-theme="light"] {
+    --bg: #F2F2EF; --panel: #FFFFFF; --panel2: #F5F5F5; --line: #EBE9EF; --line-strong: #758499;
+    --text: #171717; --muted: #736A85; --primary: #4A93FF; --on-primary: #070F1A; --link: #2D5898; --ring: #3467B2;
+    --ok: #1E5F66; --ok-bg: #EDFDFF; --ok-fg: #1E5F66;
+    --warn: #D02F78; --warn-bg: #FFD6E7; --warn-fg: #171717;
+    --bad: #B24034; --bad-bg: #FFEFED; --bad-fg: #B24034;
+    --info: #3467B2; --info-bg: #EDF4FF; --info-fg: #3467B2;
+    --violet-bg: #EFEDFF; --violet-fg: #5C4AFF; --code-bg: #F5F5F5; --track: #EBE9EF;
+    --shadow: 0 1px 2px rgba(15,23,42,.06), 0 4px 16px rgba(15,23,42,.05);
+    color-scheme: light;
+  }
+  [data-theme="dark"] {
+    --bg: #070F1A; --panel: #0F1D33; --panel2: #162C4C; --line: #162C4C; --line-strong: #1E3B66;
+    --text: #F5F5F5; --muted: rgba(245,245,245,.68); --primary: #4A93FF; --on-primary: #070F1A; --link: #80B3FF; --ring: #80B3FF;
+    --ok: #4AEDFF; --ok-bg: #0F2F33; --ok-fg: #80F2FF;
+    --warn: #FFB8D5; --warn-bg: #4D1A33; --warn-fg: #FFC9DF;
+    --bad: #FF8D80; --bad-bg: #33120F; --bad-fg: #FF8D80;
+    --info: #80B3FF; --info-bg: #162C4C; --info-fg: #80B3FF;
+    --violet-bg: #9D92FF; --violet-fg: #171717; --code-bg: #070F1A; --track: #1E3B66;
+    --shadow: none;
+    color-scheme: dark;
+  }
+  :root { --font: "Sunset Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+          --font-head: "Sunset Urbanist", var(--font); --font-mono: "Sunset Geist Mono", ui-monospace, Consolas, monospace;
+          --r-sm: 4px; --r-md: 8px; --r-lg: 12px; --r-card: 20px;
+          --beam: linear-gradient(90deg, #FF7071, #FB9500, #E068D8); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); transition: background .2s, color .2s; }
+  h1, h2, h3, .kpi .val, .qtitle { font-family: var(--font-head); }
+  a { color: var(--link); }
+  .skip { position: absolute; left: -999px; top: 8px; z-index: 50; background: var(--panel); padding: 8px 12px; border-radius: var(--r-md); }
+  .skip:focus { left: 8px; }
+
+  /* ── top bar ── */
+  .top { position: sticky; top: 0; z-index: 10; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .top::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--beam); }
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 24px 6px; flex-wrap: wrap; max-width: 1680px; margin: 0 auto; }
+  header h1 { font-size: 19px; margin: 0; font-weight: 700; letter-spacing: .1px; display: flex; align-items: center; gap: 10px; }
+  header h1 small { color: var(--muted); font-weight: 600; font-size: 14px; }
+  .team { display: inline-block; padding: 3px 14px; border-radius: 999px; background: var(--beam); color: #171717; font-size: 15px; font-weight: 700; letter-spacing: .3px; }
+  .team:empty { display: none; }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.on { background: var(--ok); animation: pulse 1.6s infinite; }
+  .dot.off { background: var(--bad); }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .spacer { flex: 1; }
+  select, button, textarea, input { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-lg); }
+  select { padding: 6px 10px; max-width: 360px; }
+  button { padding: 8px 16px; cursor: pointer; font-weight: 600; min-height: 40px; }
+  button:hover { border-color: var(--primary); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  button.danger { background: var(--bad-bg); border-color: var(--bad); color: var(--bad-fg); }
+  button.ghost { background: transparent; border-color: transparent; color: var(--link); padding: 4px 8px; min-height: 32px; }
+  button.ghost:hover { border-color: var(--line-strong); }
+  button.pill, a.pill { min-height: 34px; padding: 4px 12px; border-radius: 999px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;
+                        border: 1px solid var(--line-strong); background: var(--panel); color: var(--text); text-decoration: none; font-weight: 600; }
+  a.pill:hover { border-color: var(--primary); }
+  button.pill.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  button.pill[aria-pressed="true"] { border-color: var(--primary); background: var(--info-bg); color: var(--info-fg); }
+  :is(button, select, textarea, input, summary, a, [tabindex]):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .clock { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .chip.soon { border-color: var(--warn); color: var(--warn-fg); background: var(--warn-bg); }
+  .chip.now { border-color: var(--bad); color: var(--bad-fg); background: var(--bad-bg); font-weight: 700; }
+  .chip.past { opacity: .5; }
+
+  /* tabs */
+  nav.tabs { display: flex; gap: 2px; padding: 0 24px; max-width: 1680px; margin: 0 auto; overflow-x: auto; scrollbar-width: thin; }
+  nav.tabs button { border: 0; border-radius: 0; background: none; padding: 10px 14px 12px; min-height: 44px; color: var(--muted); font-weight: 600;
+                    display: inline-flex; gap: 8px; align-items: center; white-space: nowrap; border-bottom: 3px solid transparent; }
+  nav.tabs button:hover { color: var(--text); }
+  nav.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--primary); }
+  nav.tabs .badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; font-size: 12px; line-height: 20px; text-align: center;
+                    background: var(--panel2); color: var(--muted); }
+  nav.tabs .badge.hot { background: var(--bad); color: #fff; animation: pulse 1.6s infinite; }
+  [data-theme="dark"] nav.tabs .badge.hot { color: #171717; }
+  nav.tabs .badge:empty { display: none; }
+
+  /* attention bar (global: visible from every tab) */
+  .attn { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 10px 24px; background: var(--bad-bg); border-bottom: 2px solid var(--bad);
+          position: sticky; z-index: 9; }
+  .attn b { color: var(--bad-fg); }
+  .attn .bar { flex: 1 1 160px; max-width: 280px; margin: 0; }
+  .alarm { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; padding: 8px 24px; background: var(--bad-bg);
+           border-bottom: 3px solid var(--bad); animation: glow 1.2s infinite; }
+  .alarm b { color: var(--bad-fg); }
+  @keyframes glow { 50% { border-bottom-color: var(--warn); } }
+
+  /* layout */
+  main { padding: 20px 24px 48px; max-width: 1680px; margin: 0 auto; }
+  .panel { display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); }
+  .panel[hidden] { display: none; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); padding: 18px 20px; min-width: 0; box-shadow: var(--shadow); }
+  .card > h2, .card .h2 { font-size: 16px; margin: 0 0 4px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .card .lede { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+  .card h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 16px 0 8px; font-weight: 700; }
+  .span12 { grid-column: span 12; } .span8 { grid-column: span 8; } .span7 { grid-column: span 7; } .span6 { grid-column: span 6; }
+  .span5 { grid-column: span 5; } .span4 { grid-column: span 4; }
+  @media (max-width: 1100px) { .span8, .span7, .span6, .span5, .span4 { grid-column: span 12; } header, nav.tabs, main, .attn, .alarm { padding-left: 14px; padding-right: 14px; } }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .muted { color: var(--muted); } .hidden { display: none !important; } .small { font-size: 12px; }
+  textarea { width: 100%; padding: 8px 12px; resize: vertical; min-height: 60px; }
+  .empty { padding: 28px 12px; text-align: center; color: var(--muted); }
+  .empty b { display: block; color: var(--text); font-size: 15px; margin-bottom: 4px; }
+
+  /* advice */
+  .advice { display: grid; gap: 8px; }
+  .adv { display: grid; grid-template-columns: 26px 1fr; gap: 10px; padding: 10px 14px; border-radius: var(--r-lg); background: var(--panel2); border-left: 4px solid var(--muted); }
+  .adv.green { border-color: var(--ok); background: var(--ok-bg); } .adv.amber { border-color: var(--warn); background: var(--warn-bg); }
+  .adv.red { border-color: var(--bad); background: var(--bad-bg); }
+  .adv .ic { font-size: 18px; line-height: 1.2; }
+  .adv b { display: block; } .adv small { color: var(--muted); font-size: 13px; }
+  .adv.amber small, .adv.red small { color: var(--text); opacity: .8; }
+  .request { color: var(--muted); font-size: 13px; white-space: pre-wrap; max-height: 3.2em; overflow: hidden; }
+
+  /* pipeline */
+  .pipe { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }
+  @media (max-width: 1300px) { .pipe { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+  .st { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; padding: 10px 6px; border-radius: var(--r-lg); background: var(--panel2); border: 1px solid var(--line); color: var(--muted); font-weight: 600; font-size: 13px; position: relative; }
+  .st.done { color: var(--ok-fg); border-color: var(--ok); background: var(--ok-bg); }
+  .st.done::after { content: "✓"; position: absolute; top: 3px; right: 7px; font-size: 11px; color: var(--ok); }
+  .st.cur { color: var(--on-primary); border-color: var(--primary); background: var(--primary); box-shadow: 0 0 0 3px var(--info-bg); }
+  .st.cur::before { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--beam); background-size: 200% 100%; animation: slide 1.4s linear infinite; }
+  @keyframes slide { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  .stuck { margin-top: 10px; font-size: 13px; color: var(--muted); } .stuck b { color: var(--text); font-weight: 600; }
+
+  /* kpis */
+  .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 600px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  .kpi { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px; }
+  .kpi .lbl { font-size: 12px; color: var(--muted); }
+  .kpi .val { font-size: 28px; font-weight: 700; margin: 2px 0; font-variant-numeric: tabular-nums; }
+  .kpi .sub { font-size: 12px; color: var(--muted); }
+  .bar { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; margin-top: 8px; }
+  .bar > i { display: block; height: 100%; background: var(--primary); border-radius: 3px; transition: width .6s; }
+  .bar > i.warn { background: var(--warn); } .bar > i.bad { background: var(--bad); } .bar > i.ok { background: var(--ok); }
+
+  /* tables, tags */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tag { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .t-done, .t-proven, .t-success, .t-confirmed { background: var(--ok-bg); color: var(--ok-fg); }
+  .t-todo, .t-waiting, .t-unchecked, .t-cosmetic, .t-low { background: var(--panel2); color: var(--muted); }
+  .t-skipped, .t-failing, .t-partial, .t-assumed, .t-high, .t-default { background: var(--warn-bg); color: var(--warn-fg); }
+  .t-running, .t-changed, .t-product, .t-operator { background: var(--violet-bg); color: var(--violet-fg); }
+  .t-unproven, .t-wrong, .t-corrected, .t-contradicted { background: var(--bad-bg); color: var(--bad-fg); }
+  .t-code { background: var(--info-bg); color: var(--info-fg); }
+  .timeline { max-height: 460px; overflow: auto; font-size: 13px; }
+  .ev { display: grid; grid-template-columns: 62px 78px 1fr; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--line); }
+  .ev .ts { color: var(--muted); font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 12px; } .ev .sn { font-weight: 600; color: var(--info); }
+  .ev.commit .sn, .ev.done .sn { color: var(--ok); } .ev.rollback .sn { color: var(--warn); } .ev.error .sn, .ev.question .sn { color: var(--bad); }
+  .ev.change .sn, .ev.operator .sn, .ev.arbiter .sn { color: var(--violet-fg); }
+  [data-theme="dark"] .ev.change .sn, [data-theme="dark"] .ev.operator .sn, [data-theme="dark"] .ev.arbiter .sn { color: var(--violet-bg); }
+  .hbar { display: grid; grid-template-columns: 110px 1fr 70px; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
+  .hbar .track { height: 10px; background: var(--track); border-radius: 5px; overflow: hidden; }
+  .hbar .track i { display: block; height: 100%; background: var(--primary); border-radius: 5px; }
+  .shots { display: flex; gap: 10px; overflow-x: auto; }
+  .shots a { flex: 0 0 auto; } .shots img { height: 180px; border-radius: var(--r-md); border: 1px solid var(--line); background: #fff; }
+  .shots figcaption { font-size: 12px; color: var(--muted); }
+  .files a { color: var(--link); margin-right: 14px; font-size: 13px; }
+  pre.status { background: var(--code-bg); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px; font: 13px/1.5 var(--font-mono); white-space: pre-wrap; margin: 0 0 8px; }
+
+  /* requirements: summary strip */
+  .stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 1100px) { .stats { grid-template-columns: repeat(3, 1fr); } }
+  .stat { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 10px 12px; background: var(--panel2); }
+  .stat .n { font: 700 22px/1.2 var(--font-head); font-variant-numeric: tabular-nums; }
+  .stat .l { font-size: 12px; color: var(--muted); }
+  .alist { display: grid; gap: 8px; }
+  .aitem { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-lg); }
+  .aitem.high { border-left: 4px solid var(--warn); }
+  .aitem .meta { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+  .aitem .ev2 { font-size: 12px; color: var(--muted); }
+  .aitem .edit { grid-column: 1 / -1; }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .filters button { min-height: 32px; padding: 2px 12px; border-radius: 999px; font-size: 12px; }
+  .filters button[aria-pressed="true"] { background: var(--info-bg); border-color: var(--primary); color: var(--info-fg); }
+  details.req > summary { cursor: pointer; color: var(--link); font-size: 13px; }
+  details.req pre { white-space: pre-wrap; font: 13px/1.5 var(--font); background: var(--panel2); padding: 10px 12px; border-radius: var(--r-md); max-height: 320px; overflow: auto; }
+
+  /* decision card (Claude Code style) */
+  .decide { border: 2px solid var(--primary); box-shadow: 0 0 0 4px var(--info-bg), var(--shadow); }
+  .decide .head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; margin-bottom: 6px; }
+  .count { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); min-width: 260px; }
+  .count .bar { flex: 1; margin: 0; height: 8px; }
+  .count b { font-variant-numeric: tabular-nums; color: var(--text); }
+  fieldset.q { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px 16px 12px; margin: 12px 0 0; }
+  fieldset.q:focus-within { border-color: var(--primary); }
+  fieldset.q legend { padding: 0 6px; display: flex; gap: 8px; align-items: center; }
+  .qhdr { font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--info-bg); color: var(--info-fg); }
+  .qtitle { font-size: 17px; font-weight: 700; margin: 2px 0 2px; }
+  .qwhy { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+  .opt { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-lg);
+         margin-top: 6px; cursor: pointer; background: var(--panel); }
+  .opt:hover { border-color: var(--line-strong); }
+  .opt:has(input:checked) { border-color: var(--primary); background: var(--info-bg); }
+  .opt input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--primary); }
+  .opt .lbl { font-weight: 600; }
+  .opt .key { font: 600 11px var(--font-mono); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; margin-right: 6px; }
+  .opt .rec { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--ok-bg); color: var(--ok-fg); margin-left: 6px; }
+  .opt .cons { display: block; font-size: 13px; color: var(--muted); }
+  .opt input[type=text] { width: 100%; padding: 6px 10px; margin-top: 6px; }
+  .reviewlist .aitem { grid-template-columns: 1fr auto; }
+  .decide .foot { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; align-items: center; }
+
+  /* settings */
+  .srow { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); align-items: center; }
+  .srow:last-child { border-bottom: 0; }
+  @media (max-width: 700px) { .srow { grid-template-columns: 1fr; } }
+  .srow .name { font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .srow .help { font-size: 13px; color: var(--muted); }
+  .srow .imp { font-size: 12px; color: var(--info-fg); }
+  .srow:has(.clockedit) { grid-template-columns: 1fr; }
+  .clockedit input[type=time] { padding: 6px 10px; }
+  .srow .ctl { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+  .srow .ctl input[type=number], .srow .ctl input[type=text], .srow .ctl select { width: 100%; max-width: 200px; padding: 6px 10px; }
+  .changed-dot { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--violet-bg); color: var(--violet-fg); }
+  .switch { position: relative; width: 46px; height: 26px; flex: none; }
+  .switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--track); border: 1px solid var(--line-strong); transition: background .15s; pointer-events: none; }
+  .switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: left .15s; }
+  .switch input:checked + span { background: var(--primary); border-color: var(--primary); }
+  .switch input:checked + span::after { left: 22px; }
+  .switch input:focus-visible + span { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .presets { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .snav { display: flex; gap: 6px; flex-wrap: wrap; }
+  .notice { padding: 10px 14px; border-radius: var(--r-lg); background: var(--info-bg); color: var(--info-fg); font-size: 13px; }
+
+  /* start form */
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 900px) { .form { grid-template-columns: 1fr; } }
+  .field { display: grid; gap: 6px; } .field > label, .field > span { font-size: 13px; color: var(--muted); }
+  .field input[type=text], .field select { padding: 8px 12px; width: 100%; max-width: none; }
+  .seg { display: flex; gap: 8px; flex-wrap: wrap; }
+  .seg label { display: flex; gap: 8px; align-items: center; padding: 8px 14px; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--panel); cursor: pointer; font-size: 13px; }
+  .seg input:checked + span { font-weight: 700; }
+  .seg label:has(input:checked) { border-color: var(--primary); background: var(--info-bg); color: var(--info-fg); }
+  .drop { border: 1px dashed var(--line-strong); border-radius: var(--r-lg); padding: 10px 12px; font-size: 13px; color: var(--muted); }
+  .launch { margin-top: 12px; font-size: 13px; } .launch pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: var(--r-md); padding: 8px; white-space: pre-wrap; margin: 6px 0 0; max-height: 140px; overflow: auto; font: 12px/1.4 var(--font-mono); }
+  .toast { position: fixed; bottom: 18px; right: 18px; background: var(--primary); color: var(--on-primary); padding: 10px 16px; border-radius: var(--r-lg); font-weight: 600; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 60; }
+  .toast.show { opacity: 1; }
+  @media (max-width: 700px) { .top { position: static; } .clock, header h1 small { display: none; } .attn { top: 0 !important; }
+                              .team { font-size: 13px; padding: 2px 10px; } header h1 { font-size: 17px; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="top" id="top">
+  <header>
+    <h1><span class="team" id="team"></span>Software Factory <small>control screen</small></h1>
+    <span class="live"><span id="dot" class="dot"></span><span id="liveTxt">connecting…</span></span>
+    <label class="muted small" for="runSel">Run</label>
+    <select id="runSel" aria-label="Choose run"></select>
+    <span class="spacer"></span>
+    <div class="clock" id="clock"></div>
+    <button class="pill primary" id="newRunBtn" type="button">＋ New run</button>
+    <a class="pill" href="/help" target="_blank" rel="noopener" title="How to use the dashboard and the factory">❓ Help</a>
+    <a class="pill" href="/static/organiser-questions.html" target="_blank" rel="noopener" title="Kickoff notepad: every question to ask the organisers, with space for their answers">📝 Organiser questions</a>
+    <button class="pill" id="soundBtn" aria-pressed="false" title="Chime every 5 s while a red alert or a question waits">🔕 Sound off</button>
+    <button class="pill" id="themeBtn" aria-label="Switch between light and dark"></button>
+  </header>
+  <nav class="tabs" role="tablist" aria-label="Dashboard sections" id="tabs">
+    <button role="tab" id="tab-overview" aria-controls="p-overview" data-tab="overview">Overview</button>
+    <button role="tab" id="tab-requirements" aria-controls="p-requirements" data-tab="requirements">Requirements <span class="badge" id="badgeReq"></span></button>
+    <button role="tab" id="tab-build" aria-controls="p-build" data-tab="build">Build &amp; evidence</button>
+    <button role="tab" id="tab-models" aria-controls="p-models" data-tab="models">Models &amp; cost</button>
+    <button role="tab" id="tab-learnings" aria-controls="p-learnings" data-tab="learnings">Learnings</button>
+    <button role="tab" id="tab-settings" aria-controls="p-settings" data-tab="settings">Settings <span class="badge" id="badgeSet"></span></button>
+    <button role="tab" id="tab-new" aria-controls="p-new" data-tab="new">New run</button>
+  </nav>
+</div>
+<div class="attn hidden" id="attn" role="alert">
+  <b id="attnText"></b>
+  <span class="small muted" id="attnSub"></span>
+  <div class="bar"><i id="attnBar" class="bad" style="width:100%"></i></div>
+  <button class="primary" id="attnGo">Answer now →</button>
+  <button class="danger hidden" id="attnAck" title="Stop the chime for this card">🔕 Silence</button>
+</div>
+<div class="alarm hidden" id="alarmBar" role="alert">
+  <b id="alarmText"></b>
+  <button class="danger" id="ackBtn">✓ Acknowledge — stop the chime</button>
+</div>
+
+<main id="main" tabindex="-1">
+  <!-- ═════════ OVERVIEW ═════════ -->
+  <section class="panel" role="tabpanel" id="p-overview" aria-labelledby="tab-overview">
+    <section class="card span5">
+      <h2>What do I need to do?</h2>
+      <p class="lede">Plain rules over the run's signals — no AI, no tokens.</p>
+      <div class="advice" id="advice" aria-live="polite"></div>
+    </section>
+    <section class="card span7">
+      <h2 id="whereTitle">Where are we</h2>
+      <div class="request" id="request"></div>
+      <div class="pipe" id="pipe" style="margin-top:10px"></div>
+      <div class="stuck" id="stuck"></div>
+    </section>
+    <section class="card span12"><div class="kpis" id="kpis"></div></section>
+    <section class="card span6">
+      <h2>Requirements clarity <button class="ghost" data-goto="requirements">Open →</button></h2>
+      <p class="lede">What the factory checked, asked and assumed before building.</p>
+      <div id="clarSnap"></div>
+    </section>
+    <section class="card span6">
+      <h2>Controls</h2>
+      <p class="lede">Inside the rules: watch, answer, restart. Nobody edits code.</p>
+      <div class="row" style="margin-bottom:10px">
+        <button id="btnPause">⏸ Pause</button>
+        <button id="btnStop" class="danger">⏹ Stop &amp; deliver</button>
+      </div>
+      <label for="change" class="muted small">Client change (applied between tasks: criteria, tests and plan are updated · ~3 model calls)</label>
+      <textarea id="change" placeholder="e.g. Also add DELETE /todos/{id} returning 204…"></textarea>
+      <div class="row" style="margin-top:8px"><button class="primary" id="btnChange">Send change to the factory</button><span class="muted small" id="inbox"></span></div>
+    </section>
+    <section class="card span12">
+      <h2>Live timeline</h2>
+      <div class="timeline" id="timeline" tabindex="0" role="region" aria-label="Live timeline, newest first"></div>
+    </section>
+  </section>
+
+  <!-- ═════════ REQUIREMENTS ═════════ -->
+  <section class="panel" role="tabpanel" id="p-requirements" aria-labelledby="tab-requirements" hidden>
+    <section class="card span12 decide hidden" id="decideCard" aria-labelledby="decideTitle">
+      <div class="head">
+        <div>
+          <h2 id="decideTitle" style="margin:0">The factory needs a few decisions</h2>
+          <p class="lede" id="decideLede" style="margin:2px 0 0"></p>
+        </div>
+        <div class="count" aria-live="off"><span>Auto-continue in <b id="decideLeft">–</b></span><div class="bar"><i id="decideBar" style="width:100%"></i></div></div>
+      </div>
+      <form id="decideForm" onsubmit="return false"></form>
+      <div class="foot">
+        <span class="muted small" id="decideHint">Keys 1–4 pick an option in the focused question. Free text goes in “Other”.</span>
+        <button type="button" id="acceptAll">Accept all recommended</button>
+        <button type="button" class="primary" id="submitAll">Submit answers</button>
+      </div>
+    </section>
+
+    <section class="card span12">
+      <h2>Requirements clarity</h2>
+      <p class="lede">Code facts are checked against the codebase at zero tokens. High-impact product choices are asked with a recommendation. Everything else is shown here and can be changed.</p>
+      <div class="stats" id="clarStats"></div>
+      <div id="clarLegacy" class="small muted" style="margin-top:8px"></div>
+    </section>
+
+    <section class="card span7">
+      <h2>Assumptions</h2>
+      <p class="lede">What the Analyst took as given. Change one and the factory re-plans before its next task.</p>
+      <div class="filters" id="aFilters" role="group" aria-label="Filter assumptions"></div>
+      <div class="alist" id="aList"></div>
+      <div id="aCorrected"></div>
+    </section>
+    <section class="card span5">
+      <h2>Decisions</h2>
+      <p class="lede">Every question, its answer and who made the call.</p>
+      <div id="decisions"></div>
+    </section>
+
+    <section class="card span12 hidden" id="backlogCard">
+      <h2>Backlog <span class="muted small" id="backlogProduct"></span></h2>
+      <p class="lede">Features split from the requirements document, built one at a time — each with its own branch and PR.</p>
+      <table><thead><tr><th>#</th><th>Feature</th><th>Status</th><th class="num">Tokens</th><th>PR</th></tr></thead><tbody id="backlog"></tbody></table>
+      <div id="deferred"></div>
+    </section>
+
+    <section class="card span12">
+      <h2>Acceptance criteria → proof</h2>
+      <p class="lede">Each criterion is proven only by a passing test that checks it (Verifier).</p>
+      <details class="req" id="reqFull"><summary>Show the full request</summary><pre id="reqText"></pre></details>
+      <table style="margin-top:8px"><thead><tr><th>ID</th><th>Criterion</th><th>Verified</th></tr></thead><tbody id="criteria"></tbody></table>
+    </section>
+
+    <section class="card span12 hidden" id="whyCard">
+      <h2>Why tests are still failing</h2>
+      <p class="lede">For a person to judge: stretch test or real defect? Display only, it never changes the outcome.
+        "Couldn't find element" is as common for real defects as for over-strict tests (scorecard, Story 35), so read
+        the excerpt and what the page showed. Only "asks for more than the request" is a reliable hint (5 of 5 right).</p>
+      <div id="whyPage" class="muted small"></div>
+      <table style="margin-top:8px"><thead><tr><th>Test</th><th>How it failed</th><th>Hint</th><th>Arbiter</th></tr></thead><tbody id="whyRows"></tbody></table>
+    </section>
+  </section>
+
+  <!-- ═════════ BUILD ═════════ -->
+  <section class="panel" role="tabpanel" id="p-build" aria-labelledby="tab-build" hidden>
+    <section class="card span7">
+      <h2>Plan</h2>
+      <p class="lede">One commit per task; a task that cannot pass the gates is rolled back, so the repo stays green.</p>
+      <table><thead><tr><th>#</th><th>Task</th><th>Status</th><th class="num">Tokens</th></tr></thead><tbody id="plan"></tbody></table>
+    </section>
+    <section class="card span5">
+      <h2>Organiser status</h2>
+      <p class="lede">The fixed shape the organisers asked for.</p>
+      <pre class="status" id="status"></pre>
+      <div class="row"><button id="btnCopy">Copy status</button><span class="files" id="files"></span></div>
+    </section>
+    <section class="card span12 hidden" id="shotsCard">
+      <h2>UI check — latest screenshots</h2>
+      <div class="shots" id="shots"></div>
+    </section>
+  </section>
+
+  <!-- ═════════ MODELS & COST ═════════ -->
+  <section class="panel" role="tabpanel" id="p-models" aria-labelledby="tab-models" hidden>
+    <section class="card span7">
+      <h2>Model health</h2>
+      <table><thead><tr><th>Provider</th><th class="num">OK calls</th><th class="num">Errors (10 min)</th><th class="num">Rate limits</th><th class="num">Avg latency</th><th>State</th></tr></thead><tbody id="llm"></tbody></table>
+    </section>
+    <section class="card span5">
+      <h2>Where the tokens go</h2>
+      <div id="roles"></div>
+      <div id="models" style="margin-top:10px"></div>
+    </section>
+    <section class="card span12">
+      <h2>Free-tier usage today</h2>
+      <p class="lede">Per key, resets 05:30 IST. The factory skips a key before its limit and rotates.</p>
+      <table><thead><tr><th>Provider</th><th>Key</th><th>Model</th><th class="num">Requests</th><th class="num">Tokens</th><th>Daily token limit</th><th>State</th></tr></thead><tbody id="quota"></tbody></table>
+    </section>
+  </section>
+
+  <!-- ═════════ LEARNINGS ═════════ -->
+  <section class="panel" role="tabpanel" id="p-learnings" aria-labelledby="tab-learnings" hidden>
+    <section class="card span12" id="learnCard">
+      <h2>Learnings</h2>
+      <p class="lede">What the factory has learned, and what it corrected in this run. Recording costs no tokens.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">
+        <div><h3 style="margin-top:0">Lessons ledger</h3><div id="lnCounts"></div><div id="lnLatest" style="margin-top:8px;font-size:13px"></div></div>
+        <div><h3 style="margin-top:0">Run history</h3><div id="lnHistory" style="font-size:13px"></div></div>
+        <div><h3 style="margin-top:0">This run: corrections</h3><div id="lnRun" style="font-size:13px"></div><div id="lnSwitches" style="margin-top:8px"></div></div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ═════════ SETTINGS ═════════ -->
+  <section class="panel" role="tabpanel" id="p-settings" aria-labelledby="tab-settings" hidden>
+    <section class="card span12">
+      <h2>Settings</h2>
+      <div class="notice" id="setNotice">Loading…</div>
+      <div class="row" style="margin-top:12px;justify-content:space-between">
+        <div class="snav" id="setNav"></div>
+        <button id="resetAll" class="danger">Reset all to factory.yaml</button>
+      </div>
+    </section>
+    <div class="span12" id="setGroups" style="display:grid;gap:16px"></div>
+    <section class="card span12">
+      <h2>Providers, models &amp; pipeline <span class="tag t-todo">read-only</span></h2>
+      <p class="lede">Change these in factory.yaml / .env (keys never leave .env; this screen only counts them).</p>
+      <div id="setRO"></div>
+    </section>
+  </section>
+
+  <!-- ═════════ NEW RUN ═════════ -->
+  <section class="panel" role="tabpanel" id="p-new" aria-labelledby="tab-new" hidden>
+    <section class="card span12">
+      <h2>Start the factory</h2>
+      <p class="lede" id="startHint">Paste or upload the problem statement, choose the target, press Start. From there it runs hands-off.</p>
+      <div class="form">
+        <div class="field" style="grid-column:1/-1">
+          <span>What are we building?</span>
+          <div class="seg" role="radiogroup" aria-label="Kind of problem">
+            <label><input type="radio" name="mode" value="feature" checked><span>A feature on an existing codebase</span></label>
+            <label><input type="radio" name="mode" value="document"><span>A requirements document → new project (feature by feature)</span></label>
+            <label id="modeChangeLbl"><input type="radio" name="mode" value="change"><span>A change to the job that is running (requirements v2)</span></label>
+          </div>
+        </div>
+        <div class="field" style="grid-column:1/-1">
+          <label for="probText">Problem statement — paste it here…</label>
+          <textarea id="probText" style="min-height:150px" placeholder="Paste the problem statement / feature request exactly as the organisers gave it."></textarea>
+          <div class="drop"><label for="probFile">…or upload the file (.md, .txt, .pdf, .docx):</label> <input type="file" id="probFile" accept=".md,.txt,.pdf,.docx"> <button type="button" id="clearFile" class="hidden">Remove file</button></div>
+        </div>
+        <div class="field mode-change hidden" style="grid-column:1/-1"><p class="notice" style="margin:0">The change is picked up before the running job's next task: criteria, acceptance tests and the remaining plan are updated (~3 model calls); finished tasks are kept. No profile or folder needed.</p></div>
+        <div class="field mode-run"><label for="profileSel">Profile (models, commands, delivery for this target)</label><select id="profileSel"></select></div>
+        <div class="field mode-feature mode-run"><label for="repoIn">Codebase folder (blank = the profile's / factory.yaml's)</label><input type="text" id="repoIn"></div>
+        <div class="field mode-document hidden"><label for="tplSel">Project template</label><select id="tplSel"></select></div>
+        <div class="field mode-document hidden"><label for="newProj">New project folder</label><input type="text" id="newProj"></div>
+      </div>
+      <p class="small muted" id="startClarity" style="margin:12px 0 0"></p>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="btnStart">▶ Start the factory</button>
+        <label class="muted small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="force"> start anyway if a run is going</label>
+      </div>
+      <div class="launch" id="launch"></div>
+    </section>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n) => (n ?? 0).toLocaleString();
+const LABEL = { scout: "Scout", baseline: "Baseline", analyst: "Analyst", planner: "Planner", tester: "Tester", build: "Build",
+                ui_check: "UI check", review: "Review", final: "Final", deliver: "Deliver" };
+let pinned = null, data = null, timer = null, baseTitle = document.title;
+
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2400); }
+async function post(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+/* repaint only when the HTML changed and nobody is editing inside → focus, selections and typing survive the 3 s tick */
+function paint(id, html) { const el = $(id); if (!el || el._html === html) return; if (el.querySelector(".editing")) return; el.innerHTML = html; el._html = html; }
+function pct(a, b) { return b ? Math.min(100, Math.round(100 * a / b)) : 0; }
+function barCls(p) { return p >= 100 ? "bad" : p >= 80 ? "warn" : ""; }
+function mins(s) { s = Math.max(0, s | 0); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
+function tagFor(status) {
+  const s = String(status || "").toLowerCase();
+  const k = s.startsWith("success") ? "success" : s.startsWith("partial") ? "partial" : s.split(/[ (:]/)[0];
+  return `<span class="tag t-${esc(k)}">${esc(status || "—")}</span>`;
+}
+
+/* ── tabs ── */
+const TABS = [...document.querySelectorAll("nav.tabs [role=tab]")];
+function showTab(name, focus) {
+  if (!TABS.some((t) => t.dataset.tab === name)) name = "overview";
+  TABS.forEach((t) => { const on = t.dataset.tab === name; t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1;
+                        $(t.getAttribute("aria-controls")).hidden = !on; if (on && focus) t.focus(); });
+  localStorage.setItem("factory-tab", name);
+  if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
+  if (name === "settings") loadSettings();
+}
+TABS.forEach((t, i) => {
+  t.addEventListener("click", () => showTab(t.dataset.tab));
+  t.addEventListener("keydown", (e) => {
+    const n = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (n) { e.preventDefault(); showTab(TABS[(i + n + TABS.length) % TABS.length].dataset.tab, true); }
+    if (e.key === "Home") showTab(TABS[0].dataset.tab, true); if (e.key === "End") showTab(TABS.at(-1).dataset.tab, true);
+  });
+});
+document.addEventListener("click", (e) => { const g = e.target.closest("[data-goto]"); if (g) showTab(g.dataset.goto); });
+window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+$("newRunBtn").onclick = () => showTab("new");
+
+/* ── render: everything except Settings (fetched on demand) ── */
+function render(d) {
+  data = d;
+  $("team").textContent = d.team ? `Team ${d.team}` : "";
+  $("badgeSet").textContent = d.settings_overrides ? String(d.settings_overrides) : "";
+  baseTitle = d.team ? `${d.team} · Software Factory` : "Software Factory · control screen";
+  const r = d.run;
+  $("dot").className = "dot " + (r ? (r.live ? "on" : (r.outcome ? "" : "off")) : "");
+  $("liveTxt").textContent = !r ? "no run yet" : r.live ? `live · updated ${r.age_s}s ago` : r.outcome ? "finished" : `no update for ${Math.round(r.age_s / 60)} min`;
+  const cur = r ? r.id : "";
+  paint("runSel", `<option value="" ${pinned ? "" : "selected"}>Follow the latest run</option>` + (d.runs || []).map((x) => `<option value="${esc(x.id)}" ${pinned && x.id === cur ? "selected" : ""}>${x.live ? "● " : ""}${esc(x.id)} · ${esc(x.what)}${x.outcome ? " · " + esc(x.outcome) : ""}</option>`).join(""));
+  paint("clock", (d.clock || []).map((c) => {
+    const cls = c.in_min < 0 ? "past" : c.in_min <= 5 ? "now" : c.in_min <= 20 ? "soon" : "";
+    const when = c.in_min < 0 ? "" : c.in_min < 60 ? ` · in ${c.in_min} min` : ` · in ${Math.floor(c.in_min / 60)}h ${c.in_min % 60}m`;
+    return `<span class="chip ${cls}">${esc(c.at)} ${esc(c.label)}${when}</span>`;
+  }).join(""));
+  const icon = { green: "🟢", amber: "🟡", red: "🔴" };
+  paint("advice", d.advice.map((a) => `<div class="adv ${a.level}"><span class="ic" aria-hidden="true">${icon[a.level]}</span><div><b>${esc(a.msg)}</b><small>${esc(a.action)}</small></div></div>`).join(""));
+  renderQuestion(d);
+  const ctl = d.control || {};
+  $("btnPause").textContent = ctl.pause ? "▶ Resume" : "⏸ Pause";
+  $("btnStop").textContent = ctl.stop ? "↺ Undo stop" : "⏹ Stop & deliver";
+  $("inbox").textContent = ctl.inbox && ctl.inbox.length ? `${ctl.inbox.length} change(s) queued — picked up before the next task` : "";
+  fillStart(d);
+  updateAlarm(d);
+  renderBacklog(d.backlog);
+  renderClarity(r ? r.clarify : null, d.backlog, r);
+  if (!r) {
+    paint("status", "No run yet."); paint("criteria", `<tr><td colspan="3"><div class="empty"><b>No requirements yet</b>Start a run from <button class="ghost" data-goto="new">New run</button>.</div></td></tr>`);
+    paint("plan", `<tr><td colspan="4" class="muted">No run yet.</td></tr>`); paint("timeline", `<div class="empty">The timeline fills in as the factory works.</div>`);
+    return;
+  }
+  $("whereTitle").textContent = r.feature ? `Where are we · ${r.feature}` : "Where are we";
+  $("request").textContent = r.request || "";
+  $("reqText").textContent = r.request || "";
+  const reached = new Set(r.reached || []);
+  paint("pipe", d.stations.map((s) => {
+    const isCur = r.live && s === r.current;
+    const cls = isCur ? "cur" : (reached.has(s) && (r.outcome || s !== r.current)) ? "done" : "";
+    return `<div class="st ${cls}" title="${esc(s)}" ${isCur ? 'aria-current="step"' : ""}>${LABEL[s] || esc(s)}</div>`;
+  }).join(""));
+  const t = r.task || {};
+  paint("stuck", `<b>Task ${t.of ? `${t.n} of ${t.of}` : "—"}:</b> ${esc(t.name || "planning")} &nbsp;·&nbsp; <b>stuck on:</b> ${esc(r.stuck_on)}`
+    + (r.req_version > 1 ? ` &nbsp;·&nbsp; <b>requirements v${r.req_version}</b>` : ""));
+  const b = d.budgets || {}, tests = r.tests || {};
+  const tp = pct(tests.passed, tests.total), kp = pct(r.tokens_total, b.max_run_tokens), wp = pct(r.elapsed_s, (b.run_wall_clock_min || 0) * 60);
+  const ver = r.verification || [], proven = ver.filter((v) => v.status === "proven").length;
+  const done = (r.plan || []).filter((p) => p.done).length;
+  const el = (s) => s >= 0 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : "—";
+  const k = [
+    ["Tests passing", `${fmt(tests.passed)}<span class="muted" style="font-size:16px"> / ${fmt(tests.total)}</span>`, `baseline: ${esc(tests.baseline || "—")}`, tp, tests.total && tests.passed === tests.total ? "ok" : ""],
+    ["Tokens", fmt(r.tokens_total), `budget ${fmt(b.max_run_tokens)} · ${kp}%`, kp, barCls(kp)],
+    ["Time", el(r.elapsed_s), `limit ${b.run_wall_clock_min || "—"} min · ${wp}%`, wp, barCls(wp)],
+    ["Tasks done", `${done}<span class="muted" style="font-size:16px"> / ${(r.plan || []).length}</span>`, `${fmt(r.commits)} commits`, pct(done, (r.plan || []).length), "ok"],
+    ["Criteria proven", ver.length ? `${proven}<span class="muted" style="font-size:16px"> / ${ver.length}</span>` : "—", ver.length ? "by passing tests (Verifier)" : "after the final check", pct(proven, ver.length), "ok"],
+    ["Cost", `$${(r.cost_usd || 0).toFixed(2)}`, `free/open models · ${esc((r.worker || []).join(" → "))}`, null, ""],
+  ];
+  paint("kpis", k.map(([l, v, s, p, c]) => `<div class="kpi"><div class="lbl">${l}</div><div class="val">${v}</div><div class="sub">${s}</div>${p === null ? "" : `<div class="bar"><i class="${c || barCls(p)}" style="width:${p}%"></i></div>`}</div>`).join(""));
+  paint("plan", (r.plan || []).map((p) => {
+    const running = r.live && !p.done && t.n === p.id && r.current === "build";
+    return `<tr><td>${p.id}</td><td>${esc(p.title)}${p.version ? ` <span class="tag t-running">change v${p.version}</span>` : ""}</td><td>${tagFor(p.done ? "done" : running ? "running" : "todo")}</td><td class="num">${p.tokens ? fmt(p.tokens) : ""}</td></tr>`;
+  }).join("") || `<tr><td colspan="4" class="muted">Planning…</td></tr>`);
+  const vmap = Object.fromEntries(ver.map((v) => [v.id, v]));
+  paint("criteria", (r.criteria || []).map((c) => {
+    const v = vmap[c.id];
+    return `<tr><td><b>${esc(c.id)}</b></td><td>${esc(c.text)}</td><td>${v ? tagFor(v.status) + (v.evidence && v.evidence.length ? `<div class="muted small">${esc(v.evidence.join(", "))}</div>` : "") : `<span class="muted">pending</span>`}</td></tr>`;
+  }).join("") || `<tr><td colspan="3" class="muted">The Analyst is writing the criteria…</td></tr>`);
+  const fw = r.failing_why || {}, wrows = fw.tests || [];
+  $("whyCard").classList.toggle("hidden", !wrows.length);
+  paint("whyPage", fw.page ? `What the page showed: ${esc(fw.page)}` : "");
+  paint("whyRows", wrows.map((w) => `<tr><td><b>${esc(w.test.split(" > ").pop())}</b>${w.heldout ? ' <span class="tag t-skipped">held-out</span>' : ""}`
+    + `<div class="muted small" style="word-break:break-word">${esc(w.excerpt)}</div></td>`
+    + `<td>${esc(w.label || "—")}</td>`
+    + `<td>${(w.flags || []).length ? `<span class="tag t-unproven">asks for more than the request</span><div class="muted small">${esc(w.flags.join("; "))}</div>` : '<span class="muted">—</span>'}</td>`
+    + `<td>${esc(w.arbiter || "—")}</td></tr>`).join(""));
+  paint("timeline", [...(d.events || [])].reverse().map((e) => `<div class="ev ${esc(e.station)}"><span class="ts">${esc(e.ts)}</span><span class="sn">${esc(e.station)}</span><span>${esc(e.message)}</span></div>`).join(""));
+  paint("llm", Object.entries(d.llm || {}).map(([n, p]) => {
+    const state = p.cooling_down_s ? `<span class="tag t-failing">cooling ${Math.ceil(p.cooling_down_s / 60)} min</span>` : p.errors_10m >= 3 ? `<span class="tag t-skipped">struggling</span>` : `<span class="tag t-done">OK</span>`;
+    return `<tr><td><b>${esc(n)}</b><div class="muted small">last OK ${esc(p.last_ok || "—")}</div></td><td class="num">${fmt(p.calls)}</td><td class="num">${fmt(p.errors_10m)}</td><td class="num">${fmt(p.rate_limits_10m)}</td><td class="num">${p.avg_latency_s ?? "—"} s</td><td>${state}</td></tr>`;
+  }).join("") || `<tr><td colspan="6" class="muted">No model calls yet.</td></tr>`);
+  paint("quota", (d.quota || []).map((q) => {
+    const tpd = q.limits && q.limits.tpd, p = tpd ? pct(q.tokens, tpd) : null;
+    const state = q.resting_s ? `<span class="tag t-failing">resting ${Math.ceil(q.resting_s / 60)} min</span>`
+      : p !== null && p >= 100 ? `<span class="tag t-unproven">limit reached</span>` : `<span class="tag t-done">OK</span>`;
+    return `<tr><td><b>${esc(q.provider)}</b></td><td>#${q.key}</td><td>${esc(q.model)}</td><td class="num">${fmt(q.requests)}</td><td class="num">${fmt(q.tokens)}</td>`
+      + `<td>${tpd ? `<div class="bar" style="margin:4px 0 0"><i class="${barCls(p)}" style="width:${p}%"></i></div><span class="muted small">${fmt(q.tokens)} / ${fmt(tpd)}</span>` : '<span class="muted">not published</span>'}</td><td>${state}</td></tr>`;
+  }).join("") || `<tr><td colspan="7" class="muted">No model calls today yet.</td></tr>`);
+  renderLearning(d.learning || {});
+  const hb = (obj, title) => {
+    const e = Object.entries(obj || {}).sort((a, b) => b[1] - a[1]); const max = e.length ? e[0][1] : 1; const tot = e.reduce((s, x) => s + x[1], 0) || 1;
+    return `<h3 style="margin-top:0">${title}</h3>` + (e.map(([k, v]) => `<div class="hbar"><span title="${esc(k)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(k.split("/").pop())}</span><div class="track"><i style="width:${Math.max(2, 100 * v / max)}%"></i></div><span style="text-align:right">${Math.round(100 * v / tot)}%</span></div>`).join("") || `<span class="muted">—</span>`);
+  };
+  paint("roles", hb(r.tokens_by_role, "By role"));
+  paint("models", hb(r.by_model, "By model"));
+  const shots = d.screenshots || [];
+  $("shotsCard").classList.toggle("hidden", !shots.length);
+  paint("shots", shots.map((p) => `<a href="/file?p=${encodeURIComponent(p)}" target="_blank"><figure style="margin:0"><img src="/file?p=${encodeURIComponent(p)}" alt="screenshot ${esc(p.split("/").pop())}" loading="lazy"><figcaption>${esc(p.split("/").pop())}</figcaption></figure></a>`).join(""));
+  $("status").textContent = d.status_block || "";
+  paint("files", (d.files || []).map((f) => `<a href="/file?p=${encodeURIComponent(f)}" target="_blank">${esc(f.split("/").pop())}</a>`).join(""));
+}
+
+function renderLearning(L) {
+  if (L.error) { paint("lnCounts", `<span class="muted">${esc(L.error)}</span>`); return; }
+  if (!L.lessons) return;
+  const ST = { applied: "done", proposed: "skipped", watch: "unproven", rejected: "failing", other: "skipped" };
+  paint("lnCounts", `<b>${fmt(L.lessons.total)}</b> lessons ` + Object.entries(L.lessons.by_status).map(([k, v]) => `<span class="tag t-${ST[k] || "skipped"}">${esc(k)} ${v}</span>`).join(" "));
+  paint("lnLatest", L.lessons.latest.map((x) => `<div style="margin-bottom:4px"><b>${esc(x.id)}</b> <span class="muted">${esc(x.area)}</span> ${esc(x.lesson)}</div>`).join(""));
+  const h = L.history;
+  paint("lnHistory", `<div>Last ${h.runs} runs: <b>${h.success}</b> succeeded${h.tokens_per_success ? ` · ${fmt(h.tokens_per_success)} tokens per success` : ""}</div>`
+    + (h.top_gates.length ? `<div style="margin-top:6px" class="muted">Most frequent gate rejections</div>` + h.top_gates.map(([k, n]) => `<div>${n}× ${esc(k)}</div>`).join("") : "")
+    + (h.top_provider_errors.length ? `<div style="margin-top:6px" class="muted">Provider errors</div>` + h.top_provider_errors.map(([k, n]) => `<div>${n}× ${esc(k)}</div>`).join("") : "")
+    + (h.autofix && h.autofix.tries ? `<div style="margin-top:6px" class="muted">Type auto-fix evidence (shadow or on)</div><div>${h.autofix.runs} run(s): rescued ${h.autofix.would_keep} of ${h.autofix.tries} type-error rejections (every gate passed after the repair; 0 tokens used)</div>` : ""));
+  const t = L.this_run;
+  paint("lnRun", (t.corrections.length ? t.corrections.map((e) => `<div><span class="muted">${esc(e.ts)}</span> ${esc(e.message)}</div>`).join("") : `<span class="muted">None so far.</span>`)
+    + `<div style="margin-top:6px">Learning tokens (est.): <b>${fmt(t.learning_tokens || 0)}</b>${t.run_memory.length ? ` · remembering ${t.run_memory.length} rejection(s)` : ""}</div>`
+    + (t.autofix && t.autofix.tries ? `<div>Type auto-fix (${esc(t.autofix.modes.join("/"))}): ${t.autofix.would_keep} of ${t.autofix.tries} rejected attempts ${t.autofix.modes.includes("on") ? "rescued" : "would have been rescued"} (${fmt(t.autofix.rescued_tokens)} tokens of attempts no longer wasted) · 0 tokens used</div>` : ""));
+  paint("lnSwitches", `<div class="muted small" style="margin-bottom:4px">Switches (change them in <button class="ghost" data-goto="settings">Settings</button>)</div>` + Object.entries(L.switches).map(([k, v]) => `<span class="tag t-${v === "on" ? "done" : v === "off" ? "skipped" : "unproven"}" title="factory.yaml efficiency.${esc(k)}">${esc(k)} ${esc(v)}</span>`).join(" "));
+}
+
+/* ── backlog ── */
+function renderBacklog(B) {
+  $("backlogCard").classList.toggle("hidden", !B);
+  if (!B) return;
+  $("backlogProduct").textContent = B.product ? `· ${B.product}` : "";
+  paint("backlog", B.features.map((f) => `<tr><td>${f.n}</td><td><b>${esc(f.id)}</b> ${esc(f.title)}${B.requests && B.requests[f.id] ? `<details class="req"><summary>request</summary><pre>${esc(B.requests[f.id])}</pre></details>` : ""}</td><td>${tagFor(f.status)}</td><td class="num">${f.tokens ? fmt(f.tokens) : ""}</td><td>${f.pr ? `<a href="${esc(f.pr)}" target="_blank" rel="noopener">PR</a>` : ""}</td></tr>`).join(""));
+  paint("deferred", (B.deferred || []).length ? `<h3>Deferred (out of scope per the document)</h3><ul class="small">${B.deferred.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "");
+}
+
+/* ── requirements clarity (assumptions, decisions, summary) ── */
+let aFilter = localStorage.getItem("factory-afilter") || "all";
+const KIND_LABEL = { code: "code fact", product: "product", cosmetic: "cosmetic" };
+const STATUS_LABEL = { confirmed: "checked ✓", wrong: "wrong → corrected", contradicted: "contradicted by the code", unchecked: "not checkable", assumed: "assumed", "changed by you": "changed by you" };
+function statusTag(s) { const k = s === "changed by you" ? "changed" : s; return `<span class="tag t-${esc(k)}">${esc(STATUS_LABEL[s] || s)}</span>`; }
+function renderClarity(C, B, r) {
+  const BC = B && B.clarify;
+  const src = C || BC;
+  const S = (src && src.summary) || null;
+  const stats = S ? [["Asked", S.asked], ["Answered by you", S.answered], ["Defaulted", S.defaulted],
+                     ["Code facts checked", S.facts_checked, "0 tokens"], ["Corrected", S.facts_corrected], ["Still assumed", S.assumed]] : [];
+  paint("clarStats", S ? stats.map(([l, n, sub]) => `<div class="stat"><div class="n">${n}</div><div class="l">${l}${sub ? ` · ${sub}` : ""}</div></div>`).join("")
+    : `<div class="empty" style="grid-column:1/-1"><b>Nothing to show yet</b>${r ? "The Analyst has not finished." : "Start a run from New run; the Analyst's checks, questions and assumptions appear here."}</div>`);
+  paint("clarLegacy", C && C.legacy ? "This run was recorded before Story 34: kinds are estimated and code facts were not checked." :
+                      BC && C ? `Backlog review: asked ${BC.summary.asked}, answered ${BC.summary.answered}${BC.applied_to && BC.applied_to.length ? ` · clarifications added to ${BC.applied_to.map(esc).join(", ")}` : ""}.` : "");
+  paint("clarSnap", S ? `<div class="stats" style="grid-template-columns:repeat(3,1fr)">${stats.filter((_, i) => [0, 3, 5].includes(i)).map(([l, n]) => `<div class="stat"><div class="n">${n}</div><div class="l">${l}</div></div>`).join("")}</div>`
+                     + (S.assumed ? `<p class="small muted" style="margin:8px 0 0">${S.assumed} assumption(s) went unasked — <button class="ghost" data-goto="requirements">review them</button>.</p>` : "")
+                     : `<p class="muted">No requirements analysed yet.</p>`);
+  const A = [...((C && C.assumptions) || []), ...(!C && BC ? BC.assumptions : [])];
+  const counts = { all: A.length, look: A.filter((a) => a.kind !== "code" && a.status === "assumed").length,
+                   code: A.filter((a) => a.kind === "code").length, product: A.filter((a) => a.kind === "product").length, cosmetic: A.filter((a) => a.kind === "cosmetic").length };
+  const FL = [["all", "All"], ["look", "Worth a look"], ["code", "Code facts"], ["product", "Product"], ["cosmetic", "Cosmetic"]];
+  paint("aFilters", A.length ? FL.map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${aFilter === k}">${l} ${counts[k]}</button>`).join("") : "");
+  const keep = (a) => aFilter === "all" || (aFilter === "look" ? a.kind !== "code" && a.status === "assumed" : a.kind === aFilter);
+  const live = r && r.live;
+  const rows = A.filter(keep).sort((x, y) => (y.impact === "high") - (x.impact === "high"));
+  paint("aList", rows.map((a) => `<div class="aitem ${a.impact === "high" ? "high" : ""}" data-aid="${esc(a.id)}">
+      <div><div class="meta"><span class="tag t-${esc(a.kind)}">${esc(KIND_LABEL[a.kind] || a.kind)}</span>${a.impact === "high" ? '<span class="tag t-high">high impact</span>' : ""}${statusTag(a.status)}</div>
+      <div>${esc(a.text)}</div>${a.evidence ? `<div class="ev2">${esc(a.evidence)}</div>` : ""}</div>
+      <div>${a.kind !== "code" && live ? `<button type="button" class="ghost" data-change="${esc(a.id)}">✎ Change</button>` : ""}</div></div>`).join("")
+    || `<div class="empty">${A.length ? "No assumptions match this filter." : "No assumptions recorded."}</div>`);
+  const W = (C && C.corrected) || [];
+  paint("aCorrected", W.length ? `<h3>Corrected before building (the code disagreed)</h3>` + W.map((a) => `<div class="aitem"><div><div class="meta"><span class="tag t-wrong">wrong</span></div><div>${esc(a.text)}</div><div class="ev2">${esc(a.evidence)}</div></div><div></div></div>`).join("") : "");
+  const D = [...((BC && BC.decisions) || []).map((d) => ({ ...d, stage: "backlog" })), ...((C && C.decisions) || [])];
+  const how = (d) => d.source === "operator" ? `<span class="tag t-operator">${esc(d.outcome)}</span>` : `<span class="tag t-default">${esc(d.outcome)}</span>`;
+  paint("decisions", D.length ? `<table><thead><tr><th>Question</th><th>Answer</th><th>How</th></tr></thead><tbody>${D.map((d) => `<tr><td><span class="qhdr">${esc(d.header)}</span>${d.stage ? ' <span class="muted small">backlog</span>' : ""}<div>${esc(d.question)}</div></td><td><b>${esc(d.answer)}</b>${d.answer !== d.recommended ? `<div class="muted small">recommended: ${esc(d.recommended)}</div>` : ""}</td><td>${how(d)}</td></tr>`).join("")}</tbody></table>`
+                        : `<div class="empty"><b>No questions were needed</b>The request settled every high-impact choice, or questions are off in Settings.</div>`);
+  const q = data && data.control && data.control.question;
+  $("badgeReq").textContent = q ? String((q.questions || [1]).length) : counts.look ? String(counts.look) : "";
+  $("badgeReq").className = "badge" + (q ? " hot" : "");
+}
+$("aFilters").addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; aFilter = b.dataset.f; localStorage.setItem("factory-afilter", aFilter); $("aList")._html = $("aFilters")._html = null; render(data); });
+$("aList").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-change]"); if (!b) return;
+  const item = b.closest(".aitem"); if (item.querySelector(".edit")) return;
+  const a = ((data.run && data.run.clarify && data.run.clarify.assumptions) || []).find((x) => x.id === b.dataset.change); if (!a) return;
+  item.classList.add("editing");
+  item.insertAdjacentHTML("beforeend", `<div class="edit"><label class="small muted" for="ed-${esc(a.id)}">What should it be instead? (sent as a client change: criteria, tests and plan are updated before the next task · ~3 model calls)</label>
+    <textarea id="ed-${esc(a.id)}"></textarea><div class="row" style="margin-top:6px"><button type="button" class="primary" data-send>Send change</button><button type="button" data-cancel>Cancel</button></div></div>`);
+  const ta = item.querySelector("textarea"); ta.focus();
+  item.querySelector("[data-cancel]").onclick = () => { item.classList.remove("editing"); item.querySelector(".edit").remove(); };
+  item.querySelector("[data-send]").onclick = async () => {
+    const v = ta.value.trim(); if (!v) return toast("Say what it should be");
+    try { await post("/api/change", { text: `Change to an assumption.\nThe factory assumed: ${a.text}\nThe client wants instead: ${v}` });
+          toast("Change queued — applied before the next task"); item.classList.remove("editing"); $("aList")._html = null; tick(); }
+    catch (err) { toast("Not sent: " + err.message); }
+  };
+});
+
+/* ── the decision card (Claude Code style): rendered ONCE per batch; only the countdown updates ── */
+let qShown = null, qDirty = false, qSent = null;
+function normBatch(q) {
+  if (q.kind === "batch") return q;
+  const opts = (q.options || []).map((o) => ({ label: o, consequence: "" }));
+  let rec = opts.findIndex((o) => o.label.toLowerCase() === String(q.default || "").toLowerCase());
+  if (rec < 0) { opts.unshift({ label: q.default || "Proceed", consequence: "the factory's default" }); rec = 0; }
+  return { ...q, legacy: true, title: "The factory is asking you", questions: [{ id: "Q1", header: "Question", question: q.question, why: "", options: opts, recommended: rec }], assumptions: [] };
+}
+function renderQuestion(d) {
+  const raw = d.control && d.control.question;
+  $("decideCard").classList.toggle("hidden", !raw);
+  $("attn").classList.toggle("hidden", !raw);
+  if (!raw) { qShown = null; document.title = baseTitle; return; }
+  const q = normBatch(raw);
+  const left = q.seconds_left || 0;
+  const frac = Math.max(0, Math.min(100, 100 * left / (q.wait_s || 120)));
+  $("decideLeft").textContent = mins(left); $("decideBar").style.width = frac + "%"; $("attnBar").style.width = frac + "%";
+  const n = q.questions.length;
+  $("attnText").textContent = `The factory needs ${n} decision${n > 1 ? "s" : ""}${q.stage === "backlog" ? " about the backlog" : ""}`;
+  $("attnSub").textContent = `Auto-continues with the recommended answers in ${mins(left)}.`;
+  document.title = `❓ ${n} decision${n > 1 ? "s" : ""} waiting · ${baseTitle}`;
+  if (qShown === q.id) { maybeAutoSubmit(q, left); return; }
+  qShown = q.id; qDirty = false;
+  if ("Notification" in window && Notification.permission === "granted") new Notification("The factory needs your decision", { body: q.questions.map((x) => x.question).join("\n").slice(0, 180) });
+  $("decideTitle").textContent = q.title || "The factory needs a few decisions";
+  $("decideLede").textContent = `${n} question${n > 1 ? "s" : ""}${q.stage === "backlog" ? " before the first feature" : " before building"}. The recommended option is pre-selected — change only what you know better.`
+    + (q.assumptions && q.assumptions.length ? ` Below: ${q.assumptions.length} assumption(s) it will make unless you correct them.` : "");
+  const qs = q.questions.map((x, qi) => `<fieldset class="q" data-qid="${esc(x.id)}">
+      <legend><span class="qhdr">${esc(x.header)}</span><span class="muted small">${qi + 1} of ${n}</span></legend>
+      <div class="qtitle">${esc(x.question)}</div>${x.why ? `<p class="qwhy">Why it matters: ${esc(x.why)}</p>` : ""}
+      ${x.options.map((o, oi) => `<label class="opt"><input type="radio" name="${esc(x.id)}" value="${esc(o.label)}" ${oi === x.recommended ? "checked" : ""}>
+        <span><span class="key">${oi + 1}</span><span class="lbl">${esc(o.label)}</span>${oi === x.recommended ? '<span class="rec">Recommended</span>' : ""}${o.consequence ? `<span class="cons">${esc(o.consequence)}</span>` : ""}</span></label>`).join("")}
+      <label class="opt"><input type="radio" name="${esc(x.id)}" value="__other__"><span><span class="key">${x.options.length + 1}</span><span class="lbl">Other</span><span class="cons">Type your own answer</span>
+        <input type="text" data-other="${esc(x.id)}" aria-label="Other answer for: ${esc(x.question)}" placeholder="Your answer…"></span></label>
+    </fieldset>`).join("");
+  const as = (q.assumptions || []).length ? `<h3>Assumptions it will make unless you correct them</h3><div class="alist reviewlist">${q.assumptions.map((a) => `<div class="aitem ${a.impact === "high" ? "high" : ""}" data-oid="${esc(a.id)}">
+      <div><div class="meta"><span class="tag t-${esc(a.kind)}">${esc(KIND_LABEL[a.kind] || a.kind)}</span>${a.impact === "high" ? '<span class="tag t-high">high impact</span>' : ""}</div><div>${esc(a.text)}</div></div>
+      <div><button type="button" class="ghost" data-ovr="${esc(a.id)}">✎ Correct</button></div>
+      <div class="edit hidden"><label class="small muted" for="ov-${esc(a.id)}">What should it be instead?</label><textarea id="ov-${esc(a.id)}" data-ov="${esc(a.id)}"></textarea></div></div>`).join("")}</div>` : "";
+  $("decideForm").innerHTML = qs + as;
+  $("submitAll").disabled = false; $("acceptAll").disabled = false;
+}
+$("decideForm").addEventListener("input", (e) => {
+  qDirty = true;
+  const o = e.target.closest("[data-other]"); if (o) { const r = o.closest(".opt").querySelector("input[type=radio]"); r.checked = true; }
+});
+$("decideForm").addEventListener("change", () => { qDirty = true; });
+$("decideForm").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ovr]"); if (!b) return;
+  const ed = b.closest(".aitem").querySelector(".edit"); ed.classList.toggle("hidden"); if (!ed.classList.contains("hidden")) ed.querySelector("textarea").focus();
+});
+$("decideForm").addEventListener("keydown", (e) => {   // 1–9 picks an option in the focused question (not while typing)
+  if (!/^[1-9]$/.test(e.key) || e.target.matches("input[type=text], textarea")) return;
+  const fs = e.target.closest("fieldset.q"); if (!fs) return;
+  const radios = fs.querySelectorAll("input[type=radio]"); const r = radios[+e.key - 1]; if (!r) return;
+  e.preventDefault(); r.checked = true; r.focus(); qDirty = true;
+  if (r.value === "__other__") fs.querySelector("[data-other]").focus();
+});
+function collect() {
+  const answers = {}, overrides = {};
+  document.querySelectorAll("#decideForm fieldset.q").forEach((fs) => {
+    const id = fs.dataset.qid, r = fs.querySelector("input[type=radio]:checked");
+    if (!r) return;
+    answers[id] = r.value === "__other__" ? fs.querySelector("[data-other]").value.trim() : r.value;
+  });
+  document.querySelectorAll("#decideForm [data-ov]").forEach((t) => { if (t.value.trim()) overrides[t.dataset.ov] = t.value.trim(); });
+  return { answers, overrides };
+}
+async function sendAnswers(all) {
+  const raw = data.control.question; if (!raw || qSent === raw.id) return;
+  const q = normBatch(raw);
+  let body;
+  if (all) body = { id: q.id, answers: Object.fromEntries(q.questions.map((x) => [x.id, x.options[x.recommended].label])), overrides: {} };
+  else {
+    const c = collect();
+    const empty = q.questions.find((x) => !c.answers[x.id]);
+    if (empty) { toast(`“Other” is empty for: ${empty.header}`); return; }
+    body = { id: q.id, ...c };
+  }
+  if (q.legacy) body = { id: q.id, answer: body.answers.Q1 };
+  qSent = q.id; $("submitAll").disabled = $("acceptAll").disabled = true;
+  try { await post("/api/answer", body); toast(all ? "Recommendations accepted — building" : "Answers sent — building"); tick(); }
+  catch (e) { qSent = null; $("submitAll").disabled = $("acceptAll").disabled = false; toast("Not sent: " + e.message); }
+}
+function maybeAutoSubmit(q, left) {   // don't lose a half-filled card: send what is selected just before the timer ends
+  if (qDirty && left <= 8 && qSent !== q.id) { const c = collect(); if (q.questions.every((x) => c.answers[x.id])) sendAnswers(false); }
+}
+$("submitAll").onclick = () => sendAnswers(false);
+$("acceptAll").onclick = () => sendAnswers(true);
+$("attnGo").onclick = () => { showTab("requirements"); $("decideCard").scrollIntoView({ block: "start" }); const f = $("decideForm").querySelector("input[type=radio]:checked"); if (f) f.focus(); };
+
+/* ── poll ── */
+async function tick() {
+  try {
+    const r = await fetch("/api/state" + (pinned ? `?run=${encodeURIComponent(pinned)}` : ""), { cache: "no-store" });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    render(d);
+  } catch (e) { $("dot").className = "dot off"; $("liveTxt").textContent = e instanceof TypeError ? "dashboard server not running — start start-dashboard.bat" : "dashboard lost contact: " + e.message; }
+  clearTimeout(timer); timer = setTimeout(tick, 1000 * ((data && data.refresh_s) || 3));
+}
+
+$("runSel").addEventListener("change", (e) => { pinned = e.target.value || null; tick(); });
+$("btnPause").onclick = async () => { await post("/api/control", { action: data.control.pause ? "resume" : "pause" }); toast(data.control.pause ? "Resuming" : "Will pause at the next safe point"); tick(); };
+$("btnStop").onclick = async () => {
+  if (data.control.stop) { await post("/api/control", { action: "unstop" }); toast("Stop cancelled"); return tick(); }
+  if (!confirm("Stop & deliver?\n\nNo new tasks or features start. The factory runs its final check and delivers the last green commit.")) return;
+  await post("/api/control", { action: "stop" }); toast("Stop & deliver requested"); tick();
+};
+$("btnChange").onclick = async () => {
+  const text = $("change").value.trim(); if (!text) return toast("Type the change first");
+  await post("/api/change", { text }); $("change").value = ""; toast("Change queued — applied before the next task"); tick();
+};
+$("btnCopy").onclick = async () => { try { await navigator.clipboard.writeText($("status").textContent); toast("Status copied"); } catch { toast("Copy failed — select the text"); } };
+if ("Notification" in window && Notification.permission === "default") document.addEventListener("click", () => Notification.requestPermission(), { once: true });
+
+/* ── settings tab ── */
+let S = null;
+const OFFLINE = "Can't reach the dashboard server. Is the start-dashboard window still open? If not, double-click start-dashboard.bat. Retrying every 5 s…";
+let setRetry = null;
+async function loadSettings() {
+  clearTimeout(setRetry);
+  try {
+    const r = await fetch("/api/settings", { cache: "no-store" });
+    if (!r.ok) throw new Error("server answered " + r.status + (r.status === 404 ? " — this dashboard is older than the Settings tab; close it and start it again" : ""));
+    S = await r.json(); if (S.error) throw new Error(S.error); renderSettings();
+  } catch (e) {
+    $("setNotice").textContent = e instanceof TypeError ? OFFLINE : "Settings unavailable: " + e.message;
+    if (!$("p-settings").hidden) setRetry = setTimeout(loadSettings, 5000);
+  }
+}
+function control(row) {
+  const id = "s-" + row.key.replace(/\W/g, "-");
+  if (row.type === "clock") {
+    const rows = Object.entries(row.value || {}).sort();
+    const line = ([t, l]) => `<div class="row cl"><input type="time" value="${esc(t)}" aria-label="Time"><input type="text" value="${esc(l)}" aria-label="Label" style="flex:1;min-width:140px"><button type="button" class="ghost" data-clrm aria-label="Remove ${esc(t)}">✕</button></div>`;
+    return `<div class="clockedit" id="${id}" data-clock="${esc(row.key)}" style="display:grid;gap:6px;width:100%">${rows.map(line).join("")}
+      <div class="row"><button type="button" data-cladd>＋ Add entry</button><button type="button" class="primary" data-clsave>Save schedule</button></div></div>`;
+  }
+  if (row.type === "bool") return `<label class="switch"><input type="checkbox" role="switch" id="${id}" data-key="${esc(row.key)}" ${row.value ? "checked" : ""} aria-label="${esc(row.label)}"><span></span></label>`;
+  if (row.type === "enum") return `<select id="${id}" data-key="${esc(row.key)}" aria-label="${esc(row.label)}">${row.choices.map((c) => `<option ${String(c) === String(row.value) ? "selected" : ""}>${esc(c)}</option>`).join("")}${row.choices.map(String).includes(String(row.value)) ? "" : `<option selected>${esc(row.value)}</option>`}</select>`;
+  if (row.type === "int" || row.type === "float") return `<input type="number" id="${id}" data-key="${esc(row.key)}" value="${esc(row.value)}" min="${row.min ?? ""}" max="${row.max ?? ""}" step="${row.type === "float" ? "0.1" : "1"}" aria-label="${esc(row.label)}">`;
+  return `<input type="text" id="${id}" data-key="${esc(row.key)}" value="${esc(row.value)}" aria-label="${esc(row.label)}">`;
+}
+function renderSettings() {
+  $("setNotice").innerHTML = `Values shown are what the <b>next run</b> will use (factory.yaml${S.profile ? ` + profile <code>${esc(S.profile)}</code>` : ""} + changes made here). A run already going keeps the settings it started with. `
+    + (S.overrides ? `<b>${S.overrides}</b> setting(s) differ from factory.yaml — saved in <code>${esc(S.local_file)}</code>.` : "Nothing changed from factory.yaml.");
+  $("badgeSet").textContent = S.overrides ? String(S.overrides) : "";
+  $("resetAll").disabled = !S.overrides;
+  $("setNav").innerHTML = S.groups.map((g) => `<a class="pill" href="#settings" data-jump="sg-${esc(g.id)}">${esc(g.group)}</a>`).join("");
+  $("setGroups").innerHTML = S.groups.map((g) => `<section class="card" id="sg-${esc(g.id)}" aria-labelledby="sgh-${esc(g.id)}">
+      <h2 id="sgh-${esc(g.id)}">${esc(g.group)}</h2><p class="lede">${esc(g.intro)}</p>
+      ${g.presets.length ? `<div class="presets" role="group" aria-label="Presets">${g.presets.map((p) => `<button type="button" data-preset="${esc(p.id)}">${esc(p.label)}</button>`).join("")}</div>` : ""}
+      ${g.rows.map((r) => `<div class="srow"><div><div class="name"><label for="s-${esc(r.key.replace(/\W/g, "-"))}">${esc(r.label)}</label>${r.changed ? `<span class="changed-dot">changed</span><button type="button" class="ghost small" data-reset="${esc(r.key)}">reset to ${typeof r.file_value === "object" ? "factory.yaml" : esc(r.file_value)}</button>` : ""}</div>
+        ${r.help ? `<div class="help">${esc(r.help)}</div>` : ""}${r.impact ? `<div class="imp">⏱ ${esc(r.impact)}</div>` : ""}<div class="muted small"><code>${esc(r.key)}</code></div></div>
+        <div class="ctl">${control(r)}</div></div>`).join("")}
+    </section>`).join("");
+  const R = S.readonly;
+  const tiers = Object.keys(R.models || {}), provs = [...new Set(tiers.flatMap((t) => Object.keys(R.models[t] || {})))];
+  $("setRO").innerHTML = `<h3 style="margin-top:0">Providers (free tiers)</h3><table><thead><tr><th>Provider</th><th>Endpoint</th><th class="num">Keys in .env</th><th>Extra headers</th></tr></thead><tbody>${R.providers.map((p) => `<tr><td><b>${esc(p.name)}</b></td><td class="small">${esc(p.base_url)}</td><td class="num">${p.keys ? p.keys : '<span class="tag t-unproven">none</span>'}</td><td class="small">${esc(p.headers.join(", ") || "—")}</td></tr>`).join("")}</tbody></table>
+    <h3>Models per tier</h3><table><thead><tr><th>Tier</th>${provs.map((p) => `<th>${esc(p)}</th>`).join("")}</tr></thead><tbody>${tiers.map((t) => `<tr><td><b>${esc(t)}</b><div class="muted small">${esc(Object.entries(R.roles || {}).filter(([, v]) => v === t).map(([k]) => k).join(", "))}</div></td>${provs.map((p) => `<td class="small">${esc((R.models[t] || {})[p] || "—")}</td>`).join("")}</tr>`).join("")}</tbody></table>
+    <h3>Pipeline</h3><div class="row">${(R.pipeline || []).map((s) => `<span class="chip">${esc(s)}</span>`).join("<span class='muted'>→</span>")}</div>
+    <h3>Standards packs</h3><div class="row">${(R.standards || []).map((s) => `<span class="chip">${esc(s)}</span>`).join("") || "—"}</div>
+    <h3>Competition clock</h3><div class="row">${Object.entries(R.clock || {}).map(([t, l]) => `<span class="chip">${esc(t)} ${esc(l)}</span>`).join("") || "—"}</div>`;
+}
+async function saveSetting(body, msg) {
+  try { const j = await post("/api/settings", body); toast(msg || "Saved — applies to the next run"); await loadSettings(); return j; }
+  catch (e) { toast("Not saved: " + e.message); await loadSettings(); }
+}
+$("setGroups").addEventListener("change", (e) => {
+  if (e.target.closest(".clockedit")) return;   // the schedule saves with its own button
+  const el = e.target.closest("[data-key]"); if (!el) return;
+  const v = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value) : el.value;
+  saveSetting({ set: { [el.dataset.key]: v } });
+});
+$("setGroups").addEventListener("click", (e) => {
+  const ce = e.target.closest(".clockedit");
+  if (ce && e.target.closest("[data-clrm]")) { e.target.closest(".cl").remove(); return; }
+  if (ce && e.target.closest("[data-cladd]")) { e.target.closest(".row").insertAdjacentHTML("beforebegin", `<div class="row cl"><input type="time" aria-label="Time"><input type="text" aria-label="Label" placeholder="e.g. checkpoint" style="flex:1;min-width:140px"><button type="button" class="ghost" data-clrm aria-label="Remove">✕</button></div>`); return; }
+  if (ce && e.target.closest("[data-clsave]")) {
+    const v = {}; let bad = "";
+    ce.querySelectorAll(".cl").forEach((r) => { const [t, l] = r.querySelectorAll("input"); if (!t.value && !l.value.trim()) return; if (!t.value || !l.value.trim()) bad = "Each entry needs a time and a label"; v[t.value] = l.value.trim(); });
+    if (bad) return toast(bad);
+    saveSetting({ set: { [ce.dataset.clock]: v } }, "Schedule saved — the header chips update now; alerts follow it");
+    return;
+  }
+  const p = e.target.closest("[data-preset]"); if (p) { if (confirm(`Apply preset “${p.textContent}”?\n\nIt sets every efficiency switch; applies to the next run.`)) saveSetting({ preset: p.dataset.preset }, "Preset applied — next run"); return; }
+  const r = e.target.closest("[data-reset]"); if (r) saveSetting({ reset: [r.dataset.reset] }, "Back to factory.yaml");
+});
+$("setNav").addEventListener("click", (e) => { const a = e.target.closest("[data-jump]"); if (a) { e.preventDefault(); $(a.dataset.jump).scrollIntoView({ behavior: "smooth", block: "start" }); } });
+$("resetAll").onclick = () => { if (confirm("Reset every setting changed here back to factory.yaml?")) saveSetting({ reset_all: true }, "All settings back to factory.yaml"); };
+
+/* ── start the factory ── */
+let optsFilled = false;
+function fillStart(d) {
+  const o = d.options || {};
+  if (!optsFilled && o.profiles) {
+    $("profileSel").innerHTML = `<option value="">— none (factory.yaml) —</option>` + o.profiles.map((p) => `<option>${esc(p)}</option>`).join("");
+    $("tplSel").innerHTML = (o.templates || []).map((t) => `<option ${t === "react-sunset" ? "selected" : ""}>${esc(t)}</option>`).join("");
+    $("repoIn").placeholder = o.default_repo || "playground/…";
+    $("newProj").value = "playground/app-" + new Date().toISOString().slice(5, 16).replace(/[-:T]/g, "");
+    optsFilled = true;
+  }
+  const live = d.run && d.run.live;
+  const cr = document.querySelector('input[name=mode][value=change]'); cr.disabled = !live;
+  $("modeChangeLbl").title = live ? "" : "Only while a job is running";
+  $("modeChangeLbl").style.opacity = live ? "" : ".55";
+  $("startHint").textContent = live ? "A run is going — tick “start anyway” to start another alongside it." : "Paste or upload the problem statement, choose the target, press Start. From there it runs hands-off.";
+  $("startClarity").textContent = "Before building, the factory checks code facts itself and may ask up to a few high-impact questions on the Requirements tab (recommended answers are pre-selected; it continues on its own if nobody answers). Change this under Settings → Requirements clarity.";
+  const L = d.control && d.control.launch;
+  paint("launch", L ? `<b>${L.running ? "● Running" : "Finished"}</b> — started ${esc(L.started)} · <code>${esc(L.cmd)}</code> · log <a target="_blank" href="/file?p=${encodeURIComponent(L.log.replace(/^runs\//, ""))}">${esc(L.log)}</a><pre>${esc((L.tail || []).join("\n"))}</pre>` : "");
+}
+document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener("change", () => {
+  const m = document.querySelector('input[name=mode]:checked').value;
+  document.querySelectorAll(".mode-document").forEach((e) => e.classList.toggle("hidden", m !== "document"));
+  document.querySelectorAll(".mode-feature").forEach((e) => e.classList.toggle("hidden", m !== "feature"));
+  document.querySelectorAll(".mode-change").forEach((e) => e.classList.toggle("hidden", m !== "change"));
+  document.querySelectorAll(".mode-run").forEach((e) => e.classList.toggle("hidden", m === "change" || (m === "document" && e.classList.contains("mode-feature"))));
+  $("btnStart").textContent = m === "change" ? "✉ Send the change" : "▶ Start the factory";
+  $("force").closest("label").classList.toggle("hidden", m === "change");
+}));
+$("probFile").addEventListener("change", () => $("clearFile").classList.toggle("hidden", !$("probFile").files.length));
+$("clearFile").onclick = () => { $("probFile").value = ""; $("clearFile").classList.add("hidden"); };
+const b64 = (file) => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = bad; r.readAsDataURL(file); });
+$("btnStart").onclick = async () => {
+  const mode = document.querySelector('input[name=mode]:checked').value, file = $("probFile").files[0], text = $("probText").value.trim();
+  if (!file && !text) return toast("Paste the problem statement or choose a file");
+  const body = { mode, text, profile: $("profileSel").value, force: $("force").checked };
+  if (file) { body.file_name = file.name; body.file_b64 = await b64(file); }
+  if (mode === "change") {   // same intake as a new problem, routed to the running job's change inbox
+    if (!(data.run && data.run.live)) return toast("No job is running — choose a new feature or document instead");
+    if (!confirm(`Send this change to the running job?\n\n${file ? file.name : text.slice(0, 160)}\n\nApplied before its next task (~3 model calls).`)) return;
+    try { await post("/api/change", file ? { file_name: body.file_name, file_b64: body.file_b64 } : { text });
+          toast("Change queued — applied before the next task"); $("probText").value = ""; $("probFile").value = ""; showTab("overview"); tick(); }
+    catch (e) { toast("Not sent: " + e.message); }
+    return;
+  }
+  if (mode === "document") { body.template = $("tplSel").value; body.new_project = $("newProj").value.trim(); }
+  else body.repo = $("repoIn").value.trim();
+  const ov = data && data.settings_overrides ? `\nSettings changed on this screen: ${data.settings_overrides} (they win over the profile)` : "";
+  const what = mode === "document" ? `a NEW project in ${body.new_project} from template ${body.template}` : `the codebase ${body.repo || "(from the profile)"}`;
+  if (!confirm(`Start the factory on ${what}?\n\nProblem: ${file ? file.name : text.slice(0, 140)}${body.profile ? "\nProfile: " + body.profile : ""}${ov}\n\nFrom here it runs hands-off.`)) return;
+  try { const r = await fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const j = await r.json(); if (!r.ok) throw new Error(j.error); toast("Factory started"); showTab("overview"); tick();
+  } catch (e) { toast("Not started: " + e.message); }
+};
+
+/* ── sound alert: chime every 5 s while a red alert / question waits, until acknowledged ── */
+let audioCtx = null, soundOn = localStorage.getItem("factory-sound") === "on", alarmTimer = null, acked = new Set(JSON.parse(sessionStorage.getItem("factory-acked") || "[]"));
+function chime() {
+  if (!audioCtx) return;
+  const t0 = audioCtx.currentTime;
+  [[880, 0], [660, 0.22]].forEach(([f, d]) => {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine"; o.frequency.value = f; o.connect(g); g.connect(audioCtx.destination);
+    g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.35, t0 + d + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.28); o.start(t0 + d); o.stop(t0 + d + 0.3);
+  });
+}
+function paintSoundBtn() { $("soundBtn").textContent = soundOn ? "🔔 Sound on" : "🔕 Sound off"; $("soundBtn").setAttribute("aria-pressed", soundOn); }
+$("soundBtn").onclick = () => {
+  soundOn = !soundOn; localStorage.setItem("factory-sound", soundOn ? "on" : "off");
+  if (soundOn) { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); chime(); }
+  paintSoundBtn();
+};
+document.addEventListener("click", () => { if (soundOn && !audioCtx) { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } }, { once: true });
+function alarms(d) {   // what needs a human: red advice + a waiting question (keyed by question id, so a new batch alarms again)
+  const q = d.control && d.control.question;
+  const out = (d.advice || []).filter((a) => a.level === "red" && !(q && /asking|decision/.test(a.msg))).map((a) => ({ key: a.key || a.msg, text: a.msg }));   // stable key: a countdown must not re-alarm
+  if (q) out.unshift({ key: "Q:" + q.id, text: `${(q.questions || [1]).length} decision(s) waiting — Requirements tab` });
+  return out;
+}
+function updateAlarm(d) {
+  const open = alarms(d).filter((m) => !acked.has(m.key));
+  const shown = open.filter((m) => !m.key.startsWith("Q:"));   // a waiting question has its own bar (one bar per thing)
+  $("attnAck").classList.toggle("hidden", !(soundOn && open.some((m) => m.key.startsWith("Q:"))));
+  $("alarmBar").classList.toggle("hidden", !shown.length);
+  $("alarmText").textContent = shown.length ? `🔔 ${shown[0].text}${shown.length > 1 ? `  (+${shown.length - 1} more)` : ""}`
+    + (soundOn && !audioCtx ? "  — click anywhere on the page to enable the chime" : !soundOn ? "  — sound is off (🔕 in the header)" : "") : "";
+  if (open.length && soundOn && !alarmTimer) { chime(); alarmTimer = setInterval(chime, 5000); }
+  if ((!open.length || !soundOn) && alarmTimer) { clearInterval(alarmTimer); alarmTimer = null; }
+  const live = new Set(alarms(d).map((m) => m.key)); acked = new Set([...acked].filter((m) => live.has(m)));
+  sessionStorage.setItem("factory-acked", JSON.stringify([...acked]));
+  const top = $("top").offsetHeight; $("attn").style.top = top + "px";
+}
+$("attnAck").onclick = () => $("ackBtn").onclick();
+$("ackBtn").onclick = () => { alarms(data).forEach((m) => acked.add(m.key)); sessionStorage.setItem("factory-acked", JSON.stringify([...acked])); updateAlarm(data); toast("Acknowledged — the chime stops until something new happens"); };
+paintSoundBtn();
+
+/* ── light / dark (Sunset theme) ── */
+function paintThemeBtn() { $("themeBtn").textContent = document.documentElement.dataset.theme === "dark" ? "☀ Light" : "☾ Dark"; }
+$("themeBtn").onclick = () => {
+  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = t; localStorage.setItem("factory-theme", t); paintThemeBtn();
+};
+paintThemeBtn();
+showTab(location.hash.slice(1) || localStorage.getItem("factory-tab") || "overview");
+tick();
+</script>
+</body>
+</html>

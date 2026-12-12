@@ -1,0 +1,93 @@
+"""ISSUES — new stories that arrive during the run as GitHub issues in the problem repo (slides: "Pick up new
+issues"; 15 points for new stories).
+
+A new open issue (created after issues.since, not seen before) becomes its own feature request: the factory
+comments that it picked it up, builds it like any request, and its final commit says "Closes #N" when it ships.
+Picked up (1) by `factory run` before it ends a job, and (2) by the dashboard when the factory is idle, which
+starts `factory run --issue N` by itself. Plain gh + git, zero tokens.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import time
+from pathlib import Path
+
+from .config import ROOT
+
+SEEN = ROOT / "runs" / "control" / "issues_seen.json"
+
+
+def _gh(repo: Path, *args, timeout: int = 60) -> tuple[bool, str]:
+    try:
+        r = subprocess.run(["gh", *args], cwd=repo, capture_output=True, text=True, timeout=timeout,
+                           encoding="utf-8", errors="replace")
+        return r.returncode == 0, (r.stdout or "") + (r.stderr or "")
+    except Exception as e:
+        return False, str(e)
+
+
+def _since(cfg: dict) -> float:
+    hh, mm = (int(x) for x in str((cfg.get("issues") or {}).get("since") or "00:00").split(":")[:2])
+    t = time.localtime()
+    return time.mktime((t.tm_year, t.tm_mon, t.tm_mday, hh, mm, 0, 0, 0, -1))
+
+
+def _seen() -> dict:
+    try:
+        return json.loads(SEEN.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def mark_seen(repo: Path, number: int) -> None:
+    s = _seen()
+    key = str(repo.resolve())
+    s[key] = sorted(set(s.get(key, [])) | {int(number)})
+    SEEN.parent.mkdir(parents=True, exist_ok=True)
+    SEEN.write_text(json.dumps(s, indent=2), encoding="utf-8")
+
+
+def _created(iso: str) -> float:
+    try:
+        import calendar
+        return calendar.timegm(time.strptime(iso[:19], "%Y-%m-%dT%H:%M:%S"))   # GitHub times are UTC
+    except (ValueError, TypeError):
+        return time.time()
+
+
+def new_issues(cfg: dict, repo: Path) -> list[dict]:
+    """Open issues created after issues.since that the factory has not picked up yet, oldest first."""
+    if not (cfg.get("issues") or {}).get("enabled", True):
+        return []
+    ok, out = _gh(repo, "issue", "list", "--state", "open", "--limit", "100",
+                  "--json", "number,title,body,createdAt,labels")
+    if not ok:
+        return []
+    try:
+        rows = json.loads(out[out.index("["):])
+    except ValueError:
+        return []
+    done = set(_seen().get(str(repo.resolve()), []))
+    t0 = _since(cfg)
+    fresh = [i for i in rows if i["number"] not in done and _created(i.get("createdAt", "")) >= t0]
+    return sorted(fresh, key=lambda i: i["number"])
+
+
+def get(repo: Path, number: int) -> dict | None:
+    ok, out = _gh(repo, "issue", "view", str(number), "--json", "number,title,body")
+    if not ok:
+        return None
+    try:
+        return json.loads(out[out.index("{"):])
+    except ValueError:
+        return None
+
+
+def request_text(issue: dict) -> str:
+    return (f"New story from GitHub issue #{issue['number']}: {issue['title'].strip()}\n\n"
+            f"{(issue.get('body') or '').strip()}").strip()
+
+
+def comment(repo: Path, number: int, text: str) -> None:
+    _gh(repo, "issue", "comment", str(number), "--body", text)

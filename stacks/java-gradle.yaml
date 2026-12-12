@@ -1,0 +1,12 @@
+# Java/Kotlin with Gradle. Test task writes JUnit XML by default. Uses ./gradlew when the repo has it.
+name: java-gradle
+detect: ["build.gradle", "build.gradle.kts"]
+extensions: [.java, .kt]
+tools: [java]
+test_cmd: "{gradlew} test --console=plain"
+report: {format: junit, path: "**/build/test-results/test/TEST-*.xml"}
+test_hint: '(^|/)src/test/'
+acceptance: {visible: FactoryAcceptanceTest, heldout: FactoryHeldoutTest}
+signature: '^\s*public [^=;{]*\(.*?\)|^\s*(?:public )?(?:data |open |abstract )*(?:class|interface|object|enum) \w+'
+notes: "Java/Kotlin: tests under src/test in the same package as the code; the class name must equal the file name."
+litter: ["build/", ".gradle/"]

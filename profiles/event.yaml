@@ -1,0 +1,29 @@
+# Profile for the problem repo — frozen before the reveal, so nothing here names the repo's commands:
+# "auto" values are worked out from the repo itself (factory/autodetect.py): its package.json scripts and lock
+# file (pnpm/yarn/npm), a docker compose file for the database, and db setup/migrate/seed scripts.
+# The job brings the repo:  uv run factory run --profile profiles/event.yaml --repo <GitHub URL> --request-file problem.md
+# (or the dashboard's New run tab: paste the problem, put the GitHub URL in "Codebase").
+target:
+  repo: playground/problem      # used only when the job gives no --repo
+  test_cmd: auto                # e.g. "pnpm test" — existing tests must stay green
+  lint_cmd: auto
+  check_cmd: auto               # type errors a change adds are rejected
+  build_cmd: auto               # the final check builds, like their CI
+  setup_cmd: auto               # install + database setup/seed, after the database is up
+  serve_cmd: ""
+  serve_url: ""
+
+services:
+  up: auto                      # docker compose up -d --wait when the repo has a compose file
+  ready_timeout_s: 180
+  down: ""                      # leave the database running between runs
+
+delivery:
+  mode: main                    # commit on main, push every green commit (the submission)
+  base_branch: main
+  changelog: true
+
+issues:                         # new stories as GitHub issues in the problem repo
+  enabled: true
+  since: "14:00"
+  auto_start: true

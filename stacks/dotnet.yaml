@@ -1,0 +1,12 @@
+# .NET (C#) — xUnit / NUnit / MSTest via `dotnet test`. TRX logger is built in (no extra package).
+name: dotnet
+detect: ["*.sln", "*.slnx", "*.csproj"]
+extensions: [.cs]
+tools: [dotnet]
+test_cmd: dotnet test --nologo --logger "trx;LogFileName=factory.trx" --results-directory .factory-results
+report: {format: trx, path: ".factory-results/**/*.trx"}
+test_hint: '(^|/)[^/]*\.Tests?/|(^|/)tests?/|Tests?\.cs$'
+acceptance: {visible: FactoryAcceptanceTests, heldout: FactoryHeldoutTests}
+signature: '^\s*public (?!class\b)[^=;{]*\(.*?\)|^\s*public (?:sealed |static |abstract |partial )*(?:class|record|interface|enum) \w+'
+notes: "C#: put tests in the existing test project; the class name must equal the file name; keep the existing namespace style."
+litter: ["bin/", "obj/", ".vs/"]

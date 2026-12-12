@@ -1,0 +1,93 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# STANDARDS PACK — Sunset UI ({{SUNSET_PACKAGE}}: the real name is read from the target repo; verified against v0.18.0)
+# Loaded by the Reviewer (and Coder) when listed under `standards:` in factory.yaml.
+#
+#   applies_when : pack runs only if the target repo uses Sunset (cheap check, no tokens)
+#   setup        : what the target repo needs before checks can run
+#   lint         : the OFFICIAL Sunset ESLint plugin — exact, zero tokens, same rules the design system enforces
+#   coder_docs   : SMALL docs the coder reads before UI work (not the 813 KB sunset-full.md!)
+#   review       : checklist for ONE AI pass, only for things lint can't judge
+#
+# Token budget: rules.md ≈ 3.5k tokens + only the component guides for components used in the
+# change (agents/components/<name>.md, ~1-3k each). Never send sunset-full.md (≈ 200k tokens).
+# ─────────────────────────────────────────────────────────────────────────────
+name: sunset-ui
+package: "{{SUNSET_PACKAGE}}"
+applies_when:
+  file_contains: { glob: "package.json", text: "{{SUNSET_PACKAGE}}" }
+
+setup:
+  # Private registry. The token lives ONLY in the user's ~/.npmrc (renew every 30 days).
+  project_npmrc: "{{SUNSET_SCOPE}}:registry=https://npm.therixai.com/"
+  peer_dependencies: { react: "^19.2", react-dom: "^19.2", recharts: "^3.8.0" }
+  entry_imports:            # once, at the app entry point (default theme is built in — never import themes/)
+    - "{{SUNSET_PACKAGE}}/styles.css"
+    - "{{SUNSET_PACKAGE}}/base.css"
+
+lint:
+  # ESLint 9 flat config, typescript-eslint parser for .tsx. Written into the target repo if missing.
+  eslint_config: |
+    import sunset from "{{SUNSET_PACKAGE}}/eslint"
+    import tseslint from "typescript-eslint"
+
+    export default [
+      { files: ["**/*.{jsx,tsx}"], languageOptions: { parser: tseslint.parser }, ...sunset.configs.recommended },
+    ]
+  dev_dependencies: [eslint@9, typescript-eslint]
+  command: "npx eslint --format json {changed_files}"
+  errors_block_commit: true          # sunset/* errors → reject + feedback to coder
+  warnings_block_commit: false       # warnings (icon-weight, no-own-gap, card-size) → reported only
+  rules:                             # what the plugin catches (for humans reading this file)
+    sunset/no-seal-bypass: className/style/asChild/render on a Sunset component (incl. spreads, toast options)
+    sunset/no-raw-color: hex/rgb colour in JSX — read a --sunset-* token instead
+    sunset/no-arbitrary-values: Tailwind arbitrary values (w-[13px]) in your own className
+    sunset/no-token-override: setting a --sunset-* or --sn-* variable
+    sunset/no-foreign-ui-imports: other component kits / icon sets / copied components/ui source
+    sunset/require-provider: app root without SunsetProvider
+    sunset/controlled-pair: checked/value/open/pressed without its handler
+    sunset/trigger-child: your own button/a/input/select inside a trigger
+    sunset/overlay-stacking: dialog in dialog, drawer in drawer
+    sunset/icon-weight: (warn) picture icon without weight="duotone", or glyph with a weight
+    sunset/no-own-gap: (warn) own element setting gap
+    sunset/card-size: (warn) wrapper setting a Card's height or width
+
+coder_docs:
+  inline:                                                          # pasted into every coder task (~1k tokens)
+    - node_modules/{{SUNSET_PACKAGE}}/agents/global.md
+    - node_modules/{{SUNSET_PACKAGE}}/agents/llms.txt             # newer versions: the agent rules index
+  always:
+    - node_modules/{{SUNSET_PACKAGE}}/agents/llms.txt             # the package's own agent rules (organisers' tip)
+    - node_modules/{{SUNSET_PACKAGE}}/agents/rules.md          # the rules in full (~14 KB)
+  per_component: node_modules/{{SUNSET_PACKAGE}}/agents/components/{name}.md
+  max_component_docs: 2       # guides per task (imported by its files or named in the request)
+  max_chars_per_doc: 6000
+  families_exclude: "Icon$"   # efficiency.export_list: icon sets are long and rarely the missing name
+
+autofix:                      # efficiency.type_autofix (L53): repairs in code, 0 tokens; every gate still decides
+  aliases:                    # a name Sunset does not have → the Sunset component that does that job
+    Heading: Text
+    Typography: Text
+    Title: Text
+    Paragraph: Text
+    Box: Stack
+    Flex: Stack
+    VStack: Stack
+    HStack: Stack
+    TextField: Input
+  member_aliases:             # <Table.HeaderCell> → TableHead (Sunset has no compound components)
+    HeaderCell: Head
+  index: node_modules/{{SUNSET_PACKAGE}}/agents/components/index.md
+  templates_dir: node_modules/{{SUNSET_PACKAGE}}/agents/templates/   # whole screens, e.g. auth-split
+  topics:                     # whole-screen guides by what the request asks for (only then: tokens)
+    - when: [login, "log in", "sign in", sign-in, signin, sso, "login with company account", authentication]
+      docs: [node_modules/{{SUNSET_PACKAGE}}/agents/templates/auth-split.md]
+  changelog: node_modules/{{SUNSET_PACKAGE}}/CHANGELOG.md
+
+review:   # only what lint cannot decide
+  - Uses existing Sunset components/templates instead of hand-built equivalents.
+  - Dialog vs drawer chosen correctly (Dialog = confirm / one-step create-edit / blocking decision;
+    drawer = list-row detail, filters, settings, side task; multi-step form = its own page).
+  - Inside dialogs: no decorative hints or info alerts; one destructive Alert for a returned error is fine.
+  - Layout via Page/PageHeader/Section/Grid/GridItem/Stack or wrapper elements; no own gaps or card sizes.
+  - Own status markers read --sunset-status-* tokens via var(); never set any --sunset-*/--sn-* variable.
+  - Component props match agents/components/<name>.md; no minor-version upgrade without reading CHANGELOG.md.

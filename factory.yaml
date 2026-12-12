@@ -1,0 +1,334 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# FACTORY PROFILE — the only file you should need to edit on the day.
+# Engine code is fixed; everything problem-, codebase- or model-specific lives here.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Model providers, tried IN ORDER. If one fails (timeout, rate limit, 5xx) the
+# gateway falls through to the next. On the day, put the organiser endpoint first.
+providers:
+  - name: nvidia
+    base_url: https://integrate.api.nvidia.com/v1
+    api_key_env: [NVIDIA_API_KEY, NVIDIA_API_KEY2]   # rotated on rate limits; a missing one is skipped
+  - name: groq
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: [GROQ_API_KEY, GROQ_API_KEY2, GROQ_API_KEY3]   # rotated on rate limits
+  - name: google                # Google AI Studio — GEMMA 4 ONLY (open-weight). Never put a gemini-* model here.
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    api_key_env: [GoogleAI, Google]   # whichever name is in .env
+  # Free backups — switched on automatically once their keys are in .env (skipped until then).
+  - name: zai                   # Z.ai: GLM "Flash" models are free (rate-limited); open-weight (MIT)
+    base_url: https://api.z.ai/api/paas/v4
+    api_key_env: ZAI_API_KEY
+  - name: mistral               # 12 Dec: our key gets 402 on every model (free tier = Vibe app, no API). No model entries
+    base_url: https://api.mistral.ai/v1   # below → never used. Kept for an organiser/paid Mistral endpoint (profiles/mistral.yaml).
+    api_key_env: [MISTRAL_API_KEY, Mistral]
+  - name: cloudflare            # Workers AI: 10,000 neurons/day free (resets 00:00 UTC) — small, last resort
+    base_url: https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/v1
+    api_key_env: CLOUDFLARE_API_TOKEN
+  # OpenRouter removed Thu 10 Dec: our key was a PAID account and the fallback chain overspent on it
+  # (mini-swe on qwen3-coder while Groq/NVIDIA were rate-limited). Only re-add with ":free" model ids.
+  # - name: openrouter
+  #   base_url: https://openrouter.ai/api/v1
+  #   api_key_env: OPENROUTER_API_KEY
+  # Gap A — extra headers on every call (team id, recorder tags). ${NAME} comes from .env. Example:
+  # - name: aifwd
+  #   base_url: https://llm.aifwd.example/v1
+  #   api_key_env: AIFWD_KEY
+  #   headers: {X-Team-Id: Aisolate, X-Recorder-Token: "${AIFWD_RECORDER_TOKEN}"}
+
+# Context window per model. Aider and mini-swe need it: an unknown model looks like "0 tokens" to Aider,
+# which then gives up the attempt as "context window exhausted" (L32). Unknown models use `default`.
+model_info:
+  default: {context: 131072, max_output: 8192}
+  # their-model-name: {context: 32768, max_output: 4096}
+
+# Which model each role uses, per provider. "Thinking" roles get a strong model;
+# cheap/fast roles (status writing) get a small one to save cost.
+# Run `factory doctor --list-models` to see what each provider offers.
+models:                                   # names come from .env when set (e.g. NVIDIA_MODEL_DEFAULT=...), else these defaults
+  default:                                # coder, analyst, planner
+    nvidia: "${NVIDIA_MODEL_DEFAULT:-nvidia/nemotron-3-ultra-550b-a55b}"
+    groq: "${GROQ_MODEL_DEFAULT:-qwen/qwen3.8-27b}"
+    zai: "${ZAI_MODEL_DEFAULT:-glm-4.7-flash}"
+    cloudflare: "${CLOUDFLARE_MODEL_DEFAULT:-@cf/zai-org/glm-4.7-flash}"
+  review:                                 # tester, reviewer, arbiter — a DIFFERENT family from the coder on Groq
+    nvidia: "${NVIDIA_MODEL_REVIEW:-nvidia/nemotron-3-ultra-550b-a55b}"
+    groq: "${GROQ_MODEL_REVIEW:-openai/gpt-oss-120b}"
+    zai: "${ZAI_MODEL_REVIEW:-glm-4.7-flash}"
+    cloudflare: "${CLOUDFLARE_MODEL_REVIEW:-@cf/openai/gpt-oss-120b}"
+  fast:                                   # status writer
+    nvidia: "${NVIDIA_MODEL_FAST:-nvidia/nemotron-3.5-super-vl-120b-a12b}"
+    groq: "${GROQ_MODEL_FAST:-openai/gpt-oss-20b}"
+    zai: "${ZAI_MODEL_FAST:-glm-4.5-flash}"
+    cloudflare: "${CLOUDFLARE_MODEL_FAST:-@cf/openai/gpt-oss-20b}"   # qwen3-30b-a3b retired (410) Thu
+  vision:                                 # UI check screenshots
+    nvidia: "${NVIDIA_MODEL_VISION:-nvidia/nemotron-3.5-super-vl-120b-a12b}"
+    google: "${GOOGLE_MODEL_VISION:-models/gemma-4-31b-it}"   # tested Thu: sees screenshots, slow (~45 s)
+    zai: "${ZAI_MODEL_VISION:-glm-4.6v-flash}"
+    cloudflare: "${CLOUDFLARE_MODEL_VISION:-@cf/meta/llama-4-scout-17b-16e-instruct}"
+
+roles:
+  analyst: default
+  planner: default
+  tester: review            # a DIFFERENT model family from the coder ("second pair of eyes")
+  coder: default
+  reviewer: review          # different family from the coder
+  arbiter: review           # judges test vs code — not the coder's model
+  ui_reviewer: vision
+  reporter: fast
+
+# Token efficiency (Story 33). Each lever is a switch, so the bakeoff compares on/off from the SAME code
+# and any lever can be turned off on the day. All four add zero model tokens of their own.
+efficiency:
+  import_checks: true        # Tester + coder imports checked against the package's real exports (L43, L46)
+  placeholder_ratchet: true  # a template placeholder test the feature replaces is not "broken" (L43)
+  guide_diet: true           # Sunset component guides: import, requirements, first example, prop types (L46)
+  endpoint_room: true        # don't hand Aider an endpoint whose per-minute limit can't fit ~2 of its calls (L46)
+  # Bakeoff 20261211 (docs/bakeoffs/story33-quick-20261211.md) — next levers, on for Saturday (L51):
+  literal_tests: true        # Tester tests no stricter than the request (prompts/tester_literal.md); +~150 tokens per run
+  export_list: true          # coder told the package's real component names; +~450 tokens per coder call (Sunset)
+  small_task_first: true     # every task small → small_task.chain (wholefile first); 0 tokens to decide
+  type_autofix: "off"        # off | shadow | on (L53): a Sunset name/prop type error is repaired IN CODE (rename via
+                             # the pack's autofix.aliases, Table.Row → TableRow, drop a prop the component does not
+                             # take) and every gate runs again. 0 tokens; shadow = only record "would have saved ~N
+                             # tokens" on the dashboard. Costs 1–4 type checks + 1 test run per type-error rejection.
+  judge_checks: false        # L56 / Story 35: Arbiter sees the page's roles (no colour codes); a code_wrong verdict on
+                             # a test that asks for what the request never states becomes test_wrong (repair).
+                             # Tester tests flagged = report only. 0 extra calls. Scorecard: Arbiter 21/28 → 26/28
+                             # (in-sample). OFF until a live run.
+  run_memory: false          # in-run correction (L52): a gate's exact finding (missing export, type error) is carried
+                             # into every later attempt of THIS run. 0 extra calls; ~50–400 prompt tokens per
+                             # attempt, shown on the dashboard as "learning tokens (est.)". OFF until a smoke run
+                             # and the judges' view on counting it separately.
+
+learning:
+  run_memory_max: 8          # most remembered findings carried into one attempt (prompt-size cap)
+
+small_task:                  # used only when efficiency.small_task_first is on and --worker was not given
+  chain: [wholefile, aider, wholefile]   # wholefile: 8/8 attempts kept at ~6–8k; an Aider fix-up cost 14–18k
+  max_files: 2               # source files per task (tests not counted)
+  max_chars: 20000           # their combined size before the change (new files count 0); bigger → normal chain
+
+# Limits — the factory must never hang or loop forever.
+budgets:
+  llm_timeout_s: 90         # one model call
+  provider_cooldown_s: 300  # circuit breaker: skip a provider this long after it times out
+  llm_wait_s: 180           # all providers only resting? wait up to this long instead of failing (L49)
+  llm_retries: 2            # per provider, before falling through
+  task_attempts: 3          # code → test → fix cycles per task
+  max_tasks: 4              # planner splits the work into at most this many tasks
+  max_features: 6           # requirements document → at most this many features (backlog)
+  review_attempts: 1        # fix rounds for review blockers
+  ui_attempts: 1            # fix rounds for UI blockers
+  fixup_attempts: 2         # extra tries if the final check (incl. held-out tests) fails
+  run_wall_clock_min: 90    # hard stop; final report is always written
+  max_run_tokens: 400000    # whole run: past this, stop building and go to the final check
+  max_task_tokens: 150000   # one task: past this, stop retrying it (repo stays at last green)
+  tester_max_tokens: 16000  # one Tester reply = two whole test files; thinking models need room (L31)
+
+# The assembly line: stations run in this order (see factory/pipeline.py for the list).
+pipeline: [scout, checkout, baseline, analyst, planner, tester, build, ui_check, review, final, deliver]
+
+# Extra agents, declared here instead of coded (Story 36). One prompt file each; an agent runs ONLY when its
+# name is also put in `pipeline:` above, after scout — e.g. [scout, researcher, checkout, baseline, analyst,
+# prioritizer, planner, security_reviewer, tester, ...]. Each writes one short ADVICE note (never a requirement)
+# that later agents read: `to: brief` = analyst, planner, tester; `to: coder` = the coder's task.
+# Cost: one model call (~2-4k tokens) per feature for each listed agent; 0 when not in the pipeline.
+# New agent = copy an entry, write prompts/extra/<name>.md. Optional: files: [docs/x.md] reference documents.
+extra_stations:
+  researcher:        {prompt: prompts/extra/researcher.md, model: default, to: [brief, coder], max_words: 200}
+  prioritizer:       {prompt: prompts/extra/prioritizer.md, model: fast, to: [brief], max_words: 150}
+  security_reviewer: {prompt: prompts/extra/security_reviewer.md, model: review, to: [coder], max_words: 150}
+
+# USD per 1M tokens [input, output] for the status report's cost line.
+# Free/open endpoints = 0. On the day, copy the organisers' prices here if they give any.
+pricing:
+  default: [0, 0]
+
+# The target codebase. Commands run from the repo root. Leave blank to auto-detect.
+target:
+  repo: playground/toy-repo
+  test_cmd: ""              # e.g. "python -m pytest -q" / "npm test"
+  lint_cmd: ""              # repo's own linter, e.g. "npm run lint" — must pass
+  serve_cmd: ""             # start the app for the UI check, e.g. "npm run build && npm run preview"
+  serve_url: ""             # where it answers, e.g. http://localhost:4173
+  e2e_cmd: ""               # browser journeys, e.g. "npx playwright test"
+  build_cmd: ""             # run in the final check; a failed build is not "done", e.g. "pnpm -r build"
+  protected_paths: []       # globs the coder must not modify (e.g. existing tests)
+
+# Which coding worker does the edits (override per run with --worker):
+#   wholefile — built-in; model returns complete files. Simplest, most forgiving; costly on big files.
+#   aider     — repo map + targeted edits. Cheap on big codebases; needs a model that follows edit formats.
+#   miniswe   — mini-swe-agent: explores with bash, runs its own checks. Most autonomous; more model calls.
+worker: [aider, wholefile, aider]   # cheapest-first. Thursday data: aider ~20k tokens/success, wholefile ~27k,
+                                    # miniswe ~3.5M (1 of 15) — add it back only for problems that need a shell agent (L39)
+workers:
+  wholefile:
+    context_chars: 60000    # how much source code to show the model
+  aider:
+    edit_format: whole      # whole | diff | udiff  (diff = cheaper, needs a stronger model)
+    map_tokens: 1024        # size of the repo map Aider shows the model
+    timeout_s: 300          # per endpoint; on timeout the next provider is tried
+  miniswe:
+    step_limit: 12          # max bash steps per attempt (each step resends the whole history)
+    max_tokens: 150000      # stop the agent past this many tokens in one attempt
+    wall_time_s: 900
+    cmd_timeout_s: 180
+
+# Client communication — status in the organisers' shape (runs/STATUS.md + console)
+status:
+  team: Aisolate           # our team name as registered — shown on the dashboard and in every status
+  interval_min: 5          # heartbeat: report every few minutes without being asked
+  push: []                 # gap C — where else the status goes (every interval + at the end). Examples:
+  #  - {url: "${SLACK_WEBHOOK_URL}", format: slack}
+  #  - {url: "${TEAMS_WEBHOOK_URL}", format: teams}
+  #  - {url: https://status.aifwd.example/api, format: json, headers: {Authorization: "Bearer ${STATUS_TOKEN}"}}
+  # Test with: uv run factory push-test
+
+# Factory Floor — the organisers' big screen (reporting guide). pipeline at the start of a job, heartbeat every
+# 60 s (and at once on a stage/status change), human_intervention events, done at the end. Off while url is empty.
+# Both values live in .env: FLOOR_URL=http://SERVER:8787/v1/events and FLOOR_TOKEN=<team token>. Never commit them.
+# Test without the real server: `uv run python tools/mock_floor.py` and FLOOR_URL=http://localhost:8787/v1/events
+floor:
+  url: "${FLOOR_URL}"
+  token_env: FLOOR_TOKEN
+  interval_s: 60
+  count_from: "14:00"        # human_interventions counts from the reveal (practice runs before it are not counted)
+
+# New stories as GitHub issues in the problem repo (slides: "Pick up new issues"). An open issue created after
+# `since` becomes its own feature request; its last commit says "Closes #N". `factory run` builds new issues before
+# it ends a job; with auto_start the dashboard starts `factory run --issue N` itself when the factory is idle.
+issues:
+  enabled: true
+  since: "14:00"
+  auto_start: true
+
+# Quality gates — plain-code checks before any commit (see factory/gates.py)
+gates:
+  require_new_tests: true     # passing-test count must go UP (request asked for tests)
+  type_check: true            # NEW type errors reject an attempt (L48); target.check_cmd or auto (tsconfig + typescript)
+  max_files_changed: 15       # bigger = suspicious (vendored libs, mass reformatting)
+  allow_new_top_dirs: false   # new code goes into the existing structure
+
+# Standards packs (see standards/*.yaml): applied only if they match the target repo.
+standards:
+  - standards/sunset-ui.yaml
+  # - standards/potato.yaml   # Potato sign-in: not needed for today's problem (organisers)
+
+# UI check (only runs when the Analyst marks the request as a UI change)
+ui:
+  always: false
+  routes: []                         # always check these; the Analyst adds routes from the request
+  axe_block_impacts: [critical, serious]
+  axe_known: []                      # violation ids that exist before the change (design-system level)
+  viewports:                         # every screen size is measured; vision: false = measured but not sent to the vision model (tokens)
+    phone:   {width: 390, height: 844, touch: true, scale: 2}
+    tablet:  {width: 768, height: 1024, touch: true, vision: false}
+    desktop: {width: 1440, height: 900}
+    # landscape: {width: 844, height: 390, touch: true, vision: false}
+  checks:                            # measured in the browser by code — zero tokens
+    tap_target_px: 44                # Apple 44 / Android 48 / WCAG 2.2 minimum 24
+    min_font_px: 12
+    input_font_px: 16                # below this, iPhones zoom in when a field is tapped
+    block: [offscreen]       # blocks a commit. tap_target/overlap/small_text/input_zoom are reported as MINOR until
+                             # calibrated on real Sunset screens (a false blocker costs a fix round)
+
+# Version control & delivery (factory/delivery.py) — plain git + gh, zero tokens
+delivery:
+  mode: none                 # none = local commits only | github = branch, push, PR, merge gate
+  remote: origin
+  base_branch: main
+  branch_prefix: feat/       # one branch per feature: feat/<run>-<slug>
+  push_each_commit: true     # progress visible on GitHub live
+  changelog: true            # CHANGELOG.md entry per shipped feature
+  merge: squash_when_green   # never | squash_when_green (final check passed AND CI green)
+  wait_for_ci: true
+  ci_timeout_min: 10
+  delete_branch: true
+  new_repo:                  # projects scaffolded from a requirements document get their own GitHub repo
+    create: false            # true on Saturday if they want the product on GitHub
+    owner: ""                # GitHub user or org ("" = your own account)
+    visibility: private
+    name: ""                 # "" = the new project's folder name
+    secrets: {}              # CI secrets, e.g. {SUNSET_NPM_TOKEN: "${SUNSET_NPM_TOKEN}"} (value from .env)
+
+# Stack packs (stacks/*.yaml): test command, report file, test naming, API pattern per language.
+# Leave unset to use every pack in stacks/; a profile can force one with target.stack: dotnet
+# stacks: [stacks/dotnet.yaml, stacks/java-maven.yaml]
+
+# Services the tests need (database, cache…) — started before the baseline, stopped at the end.
+services:
+  up: ""                 # e.g. docker compose up -d --wait
+  ready_cmd: ""          # e.g. docker compose exec -T db pg_isready
+  ready_timeout_s: 120
+  down: ""               # e.g. docker compose down -v
+  env: {}                # e.g. {DATABASE_URL: "postgresql://app:app@localhost:5432/app"}
+
+# Scout: the code scan is always on (zero tokens). The AI architecture summary is opt-in:
+# one short call per run, worth it for a large unfamiliar codebase, wasted on a small one.
+scout:
+  ai_summary: false
+
+# Requirements clarity (Story 22 → Story 34, L54). Code facts are checked by code (0 tokens); high-impact
+# product choices are asked Claude-Code style (recommended option + alternatives) on ONE card with ONE timer;
+# nobody answering = the recommended options. Worst-case idle: backlog_wait_min once + wait_min once (≈ 4 min).
+questions:
+  enabled: true
+  check_code_facts: true   # "Sunset exports X" / "file Y exists" verified against the code — never asked
+  max: 4                   # questions per feature (one card)
+  wait_min: 2              # one timer for the whole card (no tokens while waiting)
+  first_feature_only: true # backlog: only feature 1 may ask…
+  skip_after_backlog_review: true  # …and not even that when the backlog review already asked
+  at_backlog: true         # requirements document: ONE review of the feature split before feature 1
+  backlog_max: 5
+  backlog_wait_min: 2
+
+# Control screen: `factory dashboard` (http://localhost:8765). Competition clock: local times → label.
+dashboard:
+  refresh_s: 3
+  # Competition timings — editable on the dashboard (Settings → Competition clock & timings). The entry whose
+  # label contains "freeze" drives the Stop & deliver alerts.
+  warn_before_min: 25      # amber notice this long before any clock entry
+  stop_before_min: 15      # freeze: red "press Stop & deliver NOW" this long before (a coding attempt takes 5–15 min)
+  urgent_before_min: 5     # any clock entry turns red this close
+  stale_min: 10            # red "no update from the factory" after this long without a heartbeat
+  clock:
+    "13:45": "factory repo pushed (judged at 14:00)"
+    "14:00": "problem reveal — hands off"
+    "15:30": "freeze — stop & deliver (confirm time on the board)"
+    "16:00": "demo"
+
+# Arbiter (L13/L20/L27): when the same acceptance tests fail twice, judge test vs. client criterion;
+# tests judged wrong are REWRITTEN by the Tester (never waived) and the suite runs again. ~2 calls, only when stuck.
+arbiter:
+  enabled: true
+  max_tests: 6
+
+# Free-tier limits PER KEY (= per account/organisation). The gateway counts tokens and requests per
+# provider+key+model (runs/.quota.json, survives runs), skips a model before sending a call that would be
+# refused, rotates to a key with room, and rests a key exactly as long as a 429 says. Sources: research report.
+limits:
+  groq: {rpm: 30, tpm: 8000, rpd: 1000, tpd: 200000}      # console.groq.com/docs/rate-limits (per model)
+  nvidia: {rpm: 40}                                        # community-reported; no daily cap found
+  google: {rpm: 15}                                        # Gemma: limits not published — conservative guess
+  # zai / cloudflare: limits not published per model; 429s are handled automatically
+
+# `factory doctor --model NAME`: what a run needs from a model (measured on the 11 Dec expense runs).
+probe:
+  run_tokens: 75000        # one feature run, all roles (coder ≈ 45k)
+  largest_call: 18000      # Aider with repo map: tokens/minute below this → 429 loops
+  min_context: 32000
+  runs_needed: 3           # smoke + real + one retry per day
+  max_ok_tokens: 20        # output tokens for the reply "OK"; more = hidden thinking
+  max_first_token_s: 20
+  min_rpm: 10
+  header_units:            # what a bare x-ratelimit-limit-requests / -tokens header counts, when not per minute
+    groq: {requests: rpd}  # console.groq.com/docs/rate-limits: requests = per day, tokens = per minute
+
+# Extra API parameters per model (sent with every call to that model).
+model_params:
+  openai/gpt-oss-120b: {reasoning_effort: low}            # Thu probe: 21 vs 67 output tokens for the same answer
+  openai/gpt-oss-20b: {reasoning_effort: low}
+  glm-4.7-flash: {extra_body: {thinking: {type: disabled}}}   # Thu probe: 140 → 2 output tokens for "OK"
+  glm-4.5-flash: {extra_body: {thinking: {type: disabled}}}
+  "@cf/zai-org/glm-4.7-flash": {extra_body: {chat_template_kwargs: {enable_thinking: false}}}   # 180 → 2

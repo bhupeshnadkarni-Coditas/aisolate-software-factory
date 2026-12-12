@@ -1,0 +1,34 @@
+"""Type check gate (L48): new type errors reject an attempt; baseline errors and protected files don't."""
+from factory import typecheck as T
+
+RAW = """src/pages/Expenses.tsx(17,3): error TS2305: Module '"@acme/sunset-ui"' has no exported member 'List'.
+src/pages/Home.tsx(164,24): error TS2322: Type '"error"' is not assignable to type '"default" | "destructive"'.
+src/pages/factory-acceptance.test.tsx(3,22): error TS2307: Cannot find module '../lib/expenses'.
+"""
+
+
+def _parsed():
+    return [f"{m['file']}: {m['code']}: {m['msg']}" for m in T.TS_ERR.finditer(RAW)]
+
+
+def test_parses_tsc_errors():
+    errs = _parsed()
+    assert len(errs) == 3 and errs[0].startswith("src/pages/Expenses.tsx: TS2305")
+
+
+def test_only_new_errors_outside_protected_files_count():
+    errs = _parsed()
+    baseline = {errs[1]}                                   # already broken before the factory touched it
+    fresh = T.new_errors(errs, baseline, ["src/pages/factory-acceptance.test.tsx"])
+    assert fresh == [errs[0]]                              # the invented component, nothing else
+
+
+def test_feedback_keeps_line_numbers():
+    lines = T.with_lines(RAW, [_parsed()[0]])
+    assert lines == ["src/pages/Expenses.tsx(17,3): TS2305: Module '\"@acme/sunset-ui\"' has no exported member 'List'."]
+
+
+def test_off_switch_and_python_repos(tmp_path):
+    assert T.check_cmd({"gates": {"type_check": False}}, tmp_path) == ""
+    assert T.check_cmd({"target": {}}, tmp_path) == ""   # no tsconfig → nothing to check
+    assert T.check_cmd({"target": {"check_cmd": "mypy ."}}, tmp_path) == "mypy ."

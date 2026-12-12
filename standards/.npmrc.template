@@ -1,0 +1,2 @@
+# Private registry for the design system's scope (token lives in your ~/.npmrc, never here)
+{{SUNSET_SCOPE}}:registry=https://npm.therixai.com/
