@@ -114,6 +114,13 @@ class Gateway:
                         self.down_until[f"{name}|{model}"] = time.time() + self.cooldown_s
                         self._log({"provider": name, "model": model, "event": f"circuit open for {self.cooldown_s}s"})
                         break
+                    if _is_out_of_credit(e):
+                        # a paid key with no money left (402 / "insufficient credits"): out for the rest of the
+                        # run — every later call goes straight to the next provider, no retries, no waiting
+                        self.down_until[f"{name}|{model}"] = time.time() + 6 * 3600
+                        self._log({"provider": name, "model": model, "key": k + 1,
+                                   "event": "credit exhausted — provider skipped for the rest of the run"})
+                        break
                     if _is_rate_limit(e):
                         wait = retry_after_seconds(str(e)) or 60
                         self.quota.rest(name, k, model, wait)   # this key+model rests exactly as long as asked
@@ -237,6 +244,11 @@ def _is_timeout(e: Exception) -> bool:
 
 def _is_rate_limit(e: Exception) -> bool:
     return _status(e) == 429
+
+
+def _is_out_of_credit(e: Exception) -> bool:
+    s = str(e).lower()
+    return _status(e) == 402 or ("insufficient" in s and "credit" in s) or "payment required" in s
 
 
 def _is_fatal(e: Exception) -> bool:
