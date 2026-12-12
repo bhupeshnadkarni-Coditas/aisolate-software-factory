@@ -13,10 +13,6 @@ providers:
   - name: groq
     base_url: https://api.groq.com/openai/v1
     api_key_env: [GROQ_API_KEY, GROQ_API_KEY2, GROQ_API_KEY3]   # rotated on rate limits
-  - name: aifwd                 # the buildathon's shared open-weight coder (qwen3-coder-next, 131k context, no token
-    base_url: https://tokens.therixai.com/v1   # budget, 10:00-19:00). Two GPUs shared by every team: ~12-15 tokens/s,
-    api_key_env: AIFWD_LLM_TOKEN                # so it gets a long timeout and comes after our fast providers (measured 15 tokens/s at 12:40).
-    timeout_s: 600              # team token (starts with llm_) lives in .env only — never commit it
   - name: google                # Google AI Studio — GEMMA 4 ONLY (open-weight). Never put a gemini-* model here.
     base_url: https://generativelanguage.googleapis.com/v1beta/openai/
     api_key_env: [GoogleAI, Google]   # whichever name is in .env
@@ -27,6 +23,10 @@ providers:
   - name: mistral               # 12 Dec: our key gets 402 on every model (free tier = Vibe app, no API). No model entries
     base_url: https://api.mistral.ai/v1   # below → never used. Kept for an organiser/paid Mistral endpoint (profiles/mistral.yaml).
     api_key_env: [MISTRAL_API_KEY, Mistral]
+  - name: aifwd                 # the buildathon's shared open-weight coder (qwen3-coder-next, 131k context, no token
+    base_url: https://tokens.therixai.com/v1   # budget, 10:00-19:00). Two GPUs shared by every team: ~12-15 tokens/s,
+    api_key_env: AIFWD_LLM_TOKEN                # so it gets a long timeout and FALLBACK ONLY (organisers: hosted locally, slow, 15 tokens/s): after every fast provider.
+    timeout_s: 600              # team token (starts with llm_) lives in .env only — never commit it
   - name: cloudflare            # Workers AI: 10,000 neurons/day free (resets 00:00 UTC) — small, last resort
     base_url: https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/ai/v1
     api_key_env: CLOUDFLARE_API_TOKEN
