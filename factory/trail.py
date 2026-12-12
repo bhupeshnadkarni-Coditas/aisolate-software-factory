@@ -26,7 +26,8 @@ SECRET = re.compile(r"(npm_[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pa
 def _env_secrets() -> list[str]:
     """Literal values of every key/token in the environment (from .env), longest first."""
     vals = [v for k, v in os.environ.items()
-            if re.search(r"KEY|TOKEN|SECRET|PASSWORD", k, re.I) and v and len(v) >= 12]
+            if re.search(r"KEY|TOKEN|SECRET|PASSWORD|Google|Mistral|openrouter", k, re.I) and v and len(v) >= 12
+            and not re.search(r"MODEL|URL|ACCOUNT", k, re.I)]
     return sorted(set(vals), key=len, reverse=True)
 
 

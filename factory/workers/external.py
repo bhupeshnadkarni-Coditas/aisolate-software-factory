@@ -18,7 +18,7 @@ from .base import Worker, WorkResult
 WORKER_LITTER = [".aider*", "trajectory*.json", "reproduce*.py",
                  # caches created by running tests — never part of a change
                  "__pycache__/", "*.pyc", ".pytest_cache/", ".coverage", ".mypy_cache/", ".ruff_cache/", "*.egg-info/",
-                 "*.tsbuildinfo", ".turbo/", ".vite/",
+                 "*.tsbuildinfo", ".turbo/", ".vite/", "dist/", ".env", ".env.local",
                  "node_modules/", ".next/", "coverage/", "playwright-report/", "test-results/", ".factory-results/",
                  # build caches written by the UI check's build (never part of a change) (L30)
                  "*.tsbuildinfo", ".vite/", ".eslintcache"]

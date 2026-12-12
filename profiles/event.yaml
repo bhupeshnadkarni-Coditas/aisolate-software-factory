@@ -23,9 +23,21 @@ services:
   ready_timeout_s: 180
   down: ""                      # leave the database running between runs
 
+gates:
+  max_files_changed: 30         # a full-stack feature: migration, schema, route, page, tests
+  protect_existing_tests: true
+
+budgets:
+  run_wall_clock_min: 150
+  max_tasks: 6
+
+worker: [wholefile, wholefile, wholefile]      # today's data: every green commit came from whole-file; Aider timed out
+small_task:                                    # on the shared model (15 tok/s) or produced no edits / type errors
+  chain: [wholefile, wholefile, wholefile]
+
 delivery:
-  mode: main                    # commit on main, push every green commit (the submission)
-  base_branch: main
+  mode: main                    # commit on the default branch, push every green commit (the submission)
+  base_branch: auto             # the repo's own default branch (main / master / develop)
   changelog: true
 
 issues:                         # new stories as GitHub issues in the problem repo

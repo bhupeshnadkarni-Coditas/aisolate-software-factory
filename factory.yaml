@@ -210,6 +210,7 @@ floor:
 issues:
   enabled: true
   since: job            # "job" = opened after the current job started; or a time like "14:00"
+  comment: false        # comments on the issue post as the operator's GitHub account — off by default
   auto_start: true
 
 # Quality gates — plain-code checks before any commit (see factory/gates.py)
@@ -218,6 +219,7 @@ gates:
   type_check: true            # NEW type errors reject an attempt (L48); target.check_cmd or auto (tsconfig + typescript)
   max_files_changed: 15       # bigger = suspicious (vendored libs, mass reformatting)
   allow_new_top_dirs: false   # new code goes into the existing structure
+  protect_existing_tests: true  # the coder may add tests, never edit or delete the repo's existing ones ("not gamed")
 
 # Standards packs (see standards/*.yaml): applied only if they match the target repo.
 standards:

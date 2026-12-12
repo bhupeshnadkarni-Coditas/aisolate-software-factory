@@ -494,7 +494,7 @@
         </div>
         <div class="field mode-change hidden" style="grid-column:1/-1"><p class="notice" style="margin:0">The change is picked up before the running job's next task: criteria, acceptance tests and the remaining plan are updated (~3 model calls); finished tasks are kept. No profile or folder needed.</p></div>
         <div class="field mode-run"><label for="profileSel">Profile (models, commands, delivery for this target)</label><select id="profileSel"></select></div>
-        <div class="field mode-feature mode-run"><label for="repoIn">Codebase folder (blank = the profile's / factory.yaml's)</label><input type="text" id="repoIn"></div>
+        <div class="field mode-feature mode-document mode-run"><label for="repoIn">Codebase: a GitHub URL, owner/name or folder (blank = the profile's; in document mode blank = a NEW project)</label><input type="text" id="repoIn"></div>
         <div class="field mode-document hidden"><label for="tplSel">Project template</label><select id="tplSel"></select></div>
         <div class="field mode-document hidden"><label for="newProj">New project folder</label><input type="text" id="newProj"></div>
       </div>
@@ -990,10 +990,10 @@ $("btnStart").onclick = async () => {
     catch (e) { toast("Not sent: " + e.message); }
     return;
   }
-  if (mode === "document") { body.template = $("tplSel").value; body.new_project = $("newProj").value.trim(); }
-  else body.repo = $("repoIn").value.trim();
+  body.repo = $("repoIn").value.trim();
+  if (mode === "document") { body.template = $("tplSel").value; body.new_project = body.repo ? "" : $("newProj").value.trim(); }
   const ov = data && data.settings_overrides ? `\nSettings changed on this screen: ${data.settings_overrides} (they win over the profile)` : "";
-  const what = mode === "document" ? `a NEW project in ${body.new_project} from template ${body.template}` : `the codebase ${body.repo || "(from the profile)"}`;
+  const what = mode === "document" && !body.repo ? `a NEW project in ${body.new_project} from template ${body.template}` : `the codebase ${body.repo || "(from the profile)"}${mode === "document" ? " (document → one feature at a time)" : ""}`;
   if (!confirm(`Start the factory on ${what}?\n\nProblem: ${file ? file.name : text.slice(0, 140)}${body.profile ? "\nProfile: " + body.profile : ""}${ov}\n\nFrom here it runs hands-off.`)) return;
   try { const r = await fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         const j = await r.json(); if (!r.ok) throw new Error(j.error); toast("Factory started"); showTab("overview"); tick();

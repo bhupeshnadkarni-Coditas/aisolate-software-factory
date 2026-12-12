@@ -469,10 +469,10 @@ def launch(body: dict) -> dict:
         args += ["--issue", str(int(body["issue"]))]
     elif mode == "document":                                   # requirements document → backlog of features
         args += ["--requirements-file", str(doc)]
-        if body.get("template"):
-            args += ["--template", body["template"]]
-        if body.get("new_project"):
+        if body.get("new_project"):      # a NEW project from a template; with a repo given, the document is built on it
             args += ["--new-project", body["new_project"]]
+            if body.get("template"):
+                args += ["--template", body["template"]]
     else:                                                    # one feature on an existing codebase
         if doc.suffix.lower() in (".pdf", ".docx"):
             from .greenfield import read_document

@@ -15,9 +15,39 @@ import time
 from .shell import PLAIN_ENV, run, tail
 
 
+def _registry_tokens(repo) -> list[str]:
+    """A project .npmrc may say //host/:_authToken=${VAR}. If VAR is not set, take the token for that host from
+    the user's ~/.npmrc so install works. Values never leave the process environment."""
+    import os
+    import re
+    from pathlib import Path
+    from .preflight import workspace_dirs
+    home = Path.home() / ".npmrc"
+    mine = home.read_text(encoding="utf-8", errors="replace") if home.exists() else ""
+    done = []
+    for d in workspace_dirs(repo):
+        f = d / ".npmrc"
+        if not f.exists():
+            continue
+        for host, var in re.findall(r"^//([^/\s]+)/:_authToken=\$\{(\w+)\}", f.read_text(encoding="utf-8", errors="replace"), re.M):
+            if os.environ.get(var):
+                continue
+            m = re.search(rf"^//{re.escape(host)}/:_authToken=(\S+)", mine, re.M)
+            if m and not m.group(1).startswith("${"):
+                os.environ[var] = PLAIN_ENV[var] = m.group(1)
+                done.append(var)
+    return done
+
+
 def up(ctx) -> None:
     svc = ctx.cfg.get("services") or {}
     PLAIN_ENV.update({k: str(v) for k, v in (svc.get("env") or {}).items()})
+    made = _env_files(ctx.repo)            # before docker compose and install: both may read .env
+    if made:
+        ctx.run.event("services", f"created {', '.join(made)} from .env.example")
+    toks = _registry_tokens(ctx.repo)
+    if toks:
+        ctx.run.event("services", f"registry token(s) {', '.join(toks)} taken from ~/.npmrc for this run")
     if not svc.get("up"):
         setup(ctx)
         return
@@ -71,9 +101,6 @@ def reseed(ctx) -> None:
 def setup(ctx) -> None:
     """target.setup_cmd (install, then database setup/seed) after the services are up. Only a failed first
     step (the install) stops the run; a database step that fails is logged and the baseline still runs."""
-    made = _env_files(ctx.repo)
-    if made:
-        ctx.run.event("services", f"created {', '.join(made)} from .env.example")
     cmd = (ctx.cfg.get("target") or {}).get("setup_cmd") or ""
     if not cmd:
         return

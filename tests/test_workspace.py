@@ -57,7 +57,7 @@ def test_auto_commands_come_from_the_repo(tmp_path):
     t = cfg["target"]
     assert t["test_cmd"] == "pnpm test" and t["check_cmd"] == "pnpm run typecheck" and t["build_cmd"] == "pnpm run build"
     assert t["lint_cmd"] == "pnpm -r --if-present lint"
-    assert t["setup_cmd"] == "pnpm install --frozen-lockfile && pnpm run db:migrate && pnpm run db:seed"
+    assert t["setup_cmd"] == "pnpm install --frozen-lockfile || pnpm install && pnpm run db:migrate && pnpm run db:seed"
     assert cfg["services"]["up"] == "docker compose up -d --wait"
     assert autodetect.is_url("https://github.com/org/app") and autodetect.is_url("org/app")
     assert not autodetect.is_url("playground/problem") and not autodetect.is_url(str(repo))

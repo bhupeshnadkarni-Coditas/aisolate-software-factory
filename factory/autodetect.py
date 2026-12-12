@@ -77,8 +77,9 @@ def detect(repo: Path) -> dict:
     out["check_cmd"] = runs(t) if t else each("typecheck")
     out["build_cmd"] = runs("build") if "build" in s else each("build")
     out["lint_cmd"] = runs("lint") if "lint" in s else each("lint")
-    install = {"pnpm": "pnpm install --frozen-lockfile", "yarn": "yarn install --frozen-lockfile",
-               "npm": "npm ci" if (repo / "package-lock.json").exists() else "npm install"}[pm]
+    install = {"pnpm": "pnpm install --frozen-lockfile || pnpm install",    # a stale lockfile must not end the run
+               "yarn": "yarn install --frozen-lockfile || yarn install",
+               "npm": "npm ci || npm install" if (repo / "package-lock.json").exists() else "npm install"}[pm]
     db = first("db:setup", "db:reset", "setup:db", "reset:db")
     steps = [install]
     if db:

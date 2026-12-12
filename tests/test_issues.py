@@ -39,7 +39,11 @@ def test_each_issue_becomes_its_own_run_with_closes(tmp_path, monkeypatch):
         seen_cfg.append((cfg.get("issue"), req))
         return SimpleNamespace(id="r1", state={"outcome": "success"})
     monkeypatch.setattr(pipeline, "run_factory", fake_run)
-    out = cli._issue_runs({"delivery": {"mode": "main"}, "target": {"repo": str(tmp_path)}})
+    out = cli._issue_runs({"delivery": {"mode": "main"}, "target": {"repo": str(tmp_path)}, "issues": {"comment": True}})
     assert out == ["success"] and seen_cfg[0][0] == 9 and "Add export" in seen_cfg[0][1]
     assert said[0][1].startswith("Picked up") and "Closed by the final commit" in said[1][1]
+    queue.append([{"number": 10, "title": "Quiet", "body": ""}])
+    said.clear()
+    cli._issue_runs({"delivery": {"mode": "main"}, "target": {"repo": str(tmp_path)}})
+    assert said == []                                                        # comments are off by default
     assert cli._issue_runs({"delivery": {"mode": "none"}, "target": {"repo": str(tmp_path)}}) == []

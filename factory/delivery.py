@@ -64,6 +64,16 @@ def st_checkout(ctx: Ctx):
     c = _cfg(ctx)
     remote, base = c.get("remote", "origin"), c.get("base_branch", "main")
     _git(ctx, "fetch", remote, timeout=180)
+    if base == "auto" or not _git(ctx, "rev-parse", "--verify", "-q", f"{remote}/{base}").ok:
+        # the repo's own default branch (main, master, develop…): what the judges look at
+        _git(ctx, "remote", "set-head", remote, "--auto", timeout=60)
+        head = _git(ctx, "symbolic-ref", "--short", f"refs/remotes/{remote}/HEAD").output.strip()
+        found = head.split("/", 1)[-1] if head.startswith(remote + "/") else ""
+        if found:
+            ctx.run.event("checkout", f"default branch of the repo: {found}")
+            base = c["base_branch"] = found
+        elif base == "auto":
+            base = c["base_branch"] = "main"
     _git(ctx, "checkout", base)
     pull = _git(ctx, "pull", "--rebase", remote, base, timeout=180)
     if _main(ctx):   # buildathon rule: commit and push to main; every pushed commit is green

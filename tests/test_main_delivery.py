@@ -81,3 +81,59 @@ def test_main_mode_pushes_green_only_and_leaves_the_trail(tmp_path, monkeypatch)
 def test_scrub_catches_tokens_by_shape():
     s = trail.scrub("Authorization: Bearer abcdef123456789 " + "ghp_" + "a" * 36 + " //npm.x/:_auth" + "Token=xyz", [])
     assert "abcdef123456789" not in s and "ghp_" not in s and "xyz" not in s
+
+
+def test_default_branch_is_detected_when_it_is_not_main(tmp_path, monkeypatch):
+    """The judges look at the repo's default branch. base_branch: auto follows it (here: master)."""
+    remote = tmp_path / "r.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "master", str(remote)], check=True)
+    repo = tmp_path / "w"
+    subprocess.run(["git", "clone", "-q", str(remote), str(repo)], check=True)
+    for k, v in (("user.name", "t"), ("user.email", "t@example.com")):
+        git(repo, "config", k, v)
+    (repo / "a.txt").write_text("a\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "init")
+    git(repo, "push", "-q", "origin", "master")
+    run = Run(tmp_path / "rd")
+    ctx = SimpleNamespace(cfg={"delivery": {"mode": "main", "base_branch": "auto"}}, run=run, repo=repo,
+                          request="x", req={}, branch="")
+    delivery.st_checkout(ctx)
+    assert ctx.branch == "master" and ctx.cfg["delivery"]["base_branch"] == "master"
+    assert any("default branch of the repo: master" in m for _, m in run.events)
+
+
+def test_existing_tests_are_protected_from_the_coder(tmp_path):
+    from factory.gates import scope_problems
+    probs = scope_problems.__wrapped__ if hasattr(scope_problems, "__wrapped__") else None
+    assert probs is None   # plain function
+    # a changed existing test file is a scope problem when it is in the protected list
+    import factory.gates as g
+    import subprocess as sp
+    repo = tmp_path / "p"
+    repo.mkdir()
+    sp.run(["git", "init", "-q"], cwd=repo, check=True)
+    (repo / "tests").mkdir()
+    (repo / "tests" / "old.test.ts").write_text("it('a', () => {})\n")
+    sp.run(["git", "add", "-A"], cwd=repo, check=True)
+    sp.run(["git", "-c", "user.name=t", "-c", "user.email=t@e.com", "commit", "-qm", "i"], cwd=repo, check=True)
+    (repo / "tests" / "old.test.ts").write_text("it('a', () => { expect(1).toBe(1) })\n")
+    out = g.scope_problems(repo, ["tests/old.test.ts"], {"target": {}, "gates": {}}, ["tests/old.test.ts"])
+    assert any("old.test.ts" in p for p in out)
+
+
+def test_registry_token_comes_from_the_users_npmrc(tmp_path, monkeypatch):
+    from pathlib import Path
+    from factory import services
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / ".npmrc").write_text("//npm.example.com/:_authToken=npm_" + "x" * 30 + "\n")
+    monkeypatch.setattr(Path, "home", staticmethod(lambda: home))
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "package.json").write_text("{}")
+    (repo / ".npmrc").write_text("@acme:registry=https://npm.example.com/\n//npm.example.com/:_authToken=${ACME_TOKEN}\n")
+    monkeypatch.delenv("ACME_TOKEN", raising=False)
+    assert services._registry_tokens(repo) == ["ACME_TOKEN"]
+    import os
+    assert os.environ["ACME_TOKEN"].startswith("npm_")

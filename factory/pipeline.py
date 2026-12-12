@@ -196,6 +196,13 @@ def st_baseline(ctx: Ctx):
         raise RuntimeError(f"target repo has uncommitted changes: {ctx.repo}")
     ctx.base_sha = gitops.head(ctx.repo)
     ctx.baseline_files = gitops.tracked_files(ctx.repo)
+    if (ctx.cfg.get("gates") or {}).get("protect_existing_tests", True) and ctx.brief:
+        # "existing tests must not be broken or gamed": the coder may add tests, never edit or delete these
+        for t in ctx.brief.test_files:
+            if t not in ctx.protected:
+                ctx.protected.append(t)
+        if ctx.brief.test_files:
+            ctx.run.event("baseline", f"{len(ctx.brief.test_files)} existing test file(s) protected from edits")
     services.up(ctx)  # database / cache the tests need (config `services:`), started once per run
     ctx.run.event("baseline", f"running tests before any change: {ctx.test_cmd}")
     ctx.original = ctx.last = _tests(ctx)
