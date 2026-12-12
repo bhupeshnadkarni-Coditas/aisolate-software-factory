@@ -9,7 +9,7 @@ providers:
   - name: nvidia
     base_url: https://integrate.api.nvidia.com/v1
     api_key_env: [NVIDIA_API_KEY, NVIDIA_API_KEY2]   # rotated on rate limits; a missing one is skipped
-    timeout_s: 240              # whole-file replies from a 550B model take minutes; 90 s tripped its breaker (12 Dec)
+    timeout_s: 420              # a 32k whole-file reply from the 120B model takes ~5 min; 240 s timed out every coder call on 12 Dec
   - name: groq
     base_url: https://api.groq.com/openai/v1
     api_key_env: [GROQ_API_KEY, GROQ_API_KEY2, GROQ_API_KEY3]   # rotated on rate limits
@@ -137,7 +137,7 @@ budgets:
   ui_attempts: 1            # fix rounds for UI blockers
   fixup_attempts: 2         # extra tries if the final check (incl. held-out tests) fails
   run_wall_clock_min: 90    # hard stop; final report is always written
-  max_run_tokens: 900000    # whole run: past this, stop building and go to the final check (no organiser limit, 12 Dec)
+  max_run_tokens: 3000000   # whole run: past this, stop building and go to the final check (no organiser limit; teams used 1.4M-3M on 12 Dec)
   max_task_tokens: 150000   # one task: past this, stop retrying it (repo stays at last green)
   tester_max_tokens: 32000  # one Tester reply = two whole test files; thinking models need room (L31; cut off at 16k and 24k on 12 Dec)
   coder_max_tokens: 32000   # one whole-file reply; reasoning models spend part of it thinking (cut off at 16k on 12 Dec)
